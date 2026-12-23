@@ -81,8 +81,8 @@
             class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white focus:outline-none focus:border-amber-400 transition" />
         </div>
         <div id="ownerKeyRow" class="hidden">
-          <label class="block text-xs uppercase tracking-wider text-amber-300 mb-1.5 font-semibold">Owner Key (DoogieSnoogie Only)</label>
-          <input id="ownerKeyInput" type="password" maxlength="32" placeholder="Enter secret key..."
+          <label id="ownerKeyLabel" class="block text-xs uppercase tracking-wider text-amber-300 mb-1.5 font-semibold">Secret Key (DoogieSnoogie / fih Only)</label>
+          <input id="ownerKeyInput" type="password" maxlength="32" placeholder="Enter secret key for special tag..."
             class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-amber-500/50 text-white focus:outline-none focus:border-amber-300 transition" />
         </div>
         <div>
@@ -290,6 +290,10 @@
 
       // Secret key required to claim "DoogieSnoogie" and yellow OWNER tag
       ownerSecretKey: "DoogieMcScoobie",
+
+      // Secret key required to claim "fih" and red FLOIDER tag
+      floiderUsername: "fih",
+      floiderSecretKey: "fih202",
 
       // Cosmetics Shop items
       cosmetics: [
@@ -650,6 +654,7 @@
       id: "local",
       name: "Player",
       isVerifiedOwner: false,
+      isVerifiedFloider: false,
       color: CONFIG.playerColors[0],
       cosmetic: saveData.equippedCosmetic,
       x: SPAWN.x,
@@ -859,51 +864,73 @@
     function broadcastPacket(packet) {
       if (isHost) {
         connections.forEach((conn) => {
-          if (conn && conn.open) conn.send(packet);
+          if (conn.open) conn.send(packet);
         });
       } else if (hostConn && hostConn.open) {
         hostConn.send(packet);
       }
     }
 
-    function sendEmote(text) {
-      myPlayer.emote = text;
+    function sendEmote(label) {
+      myPlayer.emote = label;
       myPlayer.emoteTimer = 2.6;
-      if (text.includes("QUACK")) AudioSys.playQuack(0.28, 1.35);
-      broadcastPacket({ type: "emote", id: myPlayer.id, emote: text });
+      broadcastPacket({ type: "emote", id: myPlayer.id, emote: label });
     }
 
     function generateCode() {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-      let out = "";
-      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
-      return out;
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
     }
 
-    // Secret key check for "DoogieSnoogie" and OWNER tag
+    // Secret key check for "DoogieSnoogie" (OWNER) and "fih" (FLOIDER) tags
     function readProfile() {
       const raw = document.getElementById("playerNameInput").value.trim();
+      const lower = raw.toLowerCase();
       const keyInput = document.getElementById("ownerKeyInput").value;
-      const wantsOwnerName = raw.toLowerCase() === "doogiesnoogie";
-      const validKey = keyInput === CONFIG.ownerSecretKey && CONFIG.ownerSecretKey !== "CHANGE-ME-BEFORE-SHARING";
+      const wantsOwnerName = lower === "doogiesnoogie";
+      const wantsFloiderName = lower === CONFIG.floiderUsername.toLowerCase();
 
-      if (wantsOwnerName && validKey) {
+      const validOwnerKey = keyInput === CONFIG.ownerSecretKey && CONFIG.ownerSecretKey !== "CHANGE-ME-BEFORE-SHARING";
+      const validFloiderKey = keyInput === CONFIG.floiderSecretKey && CONFIG.floiderSecretKey !== "CHANGE-ME-BEFORE-SHARING";
+
+      if (wantsOwnerName && validOwnerKey) {
         myPlayer.name = "DoogieSnoogie";
         myPlayer.isVerifiedOwner = true;
-      } else if (wantsOwnerName) {
+        myPlayer.isVerifiedFloider = false;
+      } else if (wantsFloiderName && validFloiderKey) {
+        myPlayer.name = CONFIG.floiderUsername;
+        myPlayer.isVerifiedOwner = false;
+        myPlayer.isVerifiedFloider = true;
+      } else if (wantsOwnerName || wantsFloiderName) {
         myPlayer.name = "Player" + Math.floor(Math.random() * 99);
         myPlayer.isVerifiedOwner = false;
+        myPlayer.isVerifiedFloider = false;
       } else {
         myPlayer.name = raw || "Player" + Math.floor(Math.random() * 99);
         myPlayer.isVerifiedOwner = false;
+        myPlayer.isVerifiedFloider = false;
       }
     }
 
     const playerNameInputEl = document.getElementById("playerNameInput");
     const ownerKeyRowEl = document.getElementById("ownerKeyRow");
+    const ownerKeyLabelEl = document.getElementById("ownerKeyLabel");
     function syncOwnerKeyVisibility() {
-      const isReserved = playerNameInputEl.value.trim().toLowerCase() === "doogiesnoogie";
-      ownerKeyRowEl.classList.toggle("hidden", !isReserved);
+      const lower = playerNameInputEl.value.trim().toLowerCase();
+      const isOwner = lower === "doogiesnoogie";
+      const isFloider = lower === CONFIG.floiderUsername.toLowerCase();
+      ownerKeyRowEl.classList.toggle("hidden", !(isOwner || isFloider));
+      if (isFloider) {
+        ownerKeyLabelEl.textContent = "Secret Key (fih — FLOIDER Tag)";
+        ownerKeyLabelEl.className = "block text-xs uppercase tracking-wider text-rose-400 mb-1.5 font-semibold";
+      } else {
+        ownerKeyLabelEl.textContent = "Secret Key (DoogieSnoogie — OWNER Tag)";
+        ownerKeyLabelEl.className = "block text-xs uppercase tracking-wider text-amber-300 mb-1.5 font-semibold";
+      }
     }
     playerNameInputEl.addEventListener("input", syncOwnerKeyVisibility);
 
@@ -1537,6 +1564,7 @@
           id: myPlayer.id,
           name: myPlayer.name,
           isVerifiedOwner: myPlayer.isVerifiedOwner,
+          isVerifiedFloider: myPlayer.isVerifiedFloider,
           color: myPlayer.color,
           cosmetic: myPlayer.cosmetic,
           x: myPlayer.x,
@@ -1702,7 +1730,10 @@
       drawCosmeticHat(cos, time);
 
       // Big yellow OWNER badge when authenticated as DoogieSnoogie
-      const isOwner = Boolean(p.isVerifiedOwner) && typeof p.name === "string" && p.name.trim() === "DoogieSnoogie";
+      const isOwner = Boolean(p.isVerifiedOwner) && typeof p.name === "string" && p.name.trim().toLowerCase() === "doogiesnoogie";
+      // Big red FLOIDER badge when authenticated as fih
+      const isFloider = Boolean(p.isVerifiedFloider) && typeof p.name === "string" && p.name.trim().toLowerCase() === CONFIG.floiderUsername.toLowerCase();
+
       if (isOwner) {
         const ownerBob = Math.sin(time * 5) * 2;
         ctx.save();
@@ -1721,6 +1752,24 @@
         ctx.shadowBlur = 10;
         ctx.fillText("OWNER", 0, -46 + ownerBob);
         ctx.restore();
+      } else if (isFloider) {
+        const tagBob = Math.sin(time * 5) * 2;
+        ctx.save();
+        ctx.font = "900 16px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(-48, -62 + tagBob, 96, 22, 7);
+        ctx.fill();
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ef4444";
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 10;
+        ctx.fillText("FLOIDER", 0, -46 + tagBob);
+        ctx.restore();
       }
 
       ctx.font = "bold 12px Inter, sans-serif";
@@ -1732,7 +1781,7 @@
 
       if (p.emote) {
         const bob = Math.sin(time * 8) * 3;
-        const emoteOffsetY = isOwner ? -24 : 0;
+        const emoteOffsetY = (isOwner || isFloider) ? -24 : 0;
         ctx.fillStyle = "rgba(255,255,255,0.95)";
         ctx.beginPath();
         ctx.roundRect(-42, -68 + bob + emoteOffsetY, 84, 24, 12);

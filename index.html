@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>F.L.O.I.D — Hangout Horror</title>
-  <!-- Tailwind CSS for clean responsive UI -->
+  <!-- Tailwind CSS for responsive UI styling -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- PeerJS for browser-to-browser online multiplayer (works with VS Code Live Server!) -->
+  <!-- PeerJS for peer-to-peer multiplayer room codes -->
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     * {
@@ -49,7 +49,7 @@
   <!-- Full-Screen Game Canvas -->
   <canvas id="gameCanvas"></canvas>
 
-  <!-- Subtle Jumpscare / Bonked Overlay -->
+  <!-- Bonked / Respawn Overlay -->
   <div id="scareOverlay" class="hidden fixed inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-amber-950/80">
     <div class="text-8xl sm:text-9xl mb-4 drop-shadow-2xl">🦆</div>
     <div class="text-4xl sm:text-6xl font-black tracking-widest text-amber-300 uppercase drop-shadow-lg">BONKED!</div>
@@ -58,21 +58,32 @@
 
   <!-- START / MULTIPLAYER MENU -->
   <div id="menuOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
-    <div class="glass rounded-3xl p-6 sm:p-8 w-full max-w-md shadow-2xl border border-amber-500/20">
-      <div class="text-center mb-6">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold tracking-widest uppercase mb-3">
+    <div class="glass rounded-3xl p-6 sm:p-8 w-full max-w-md shadow-2xl border border-amber-500/20 max-h-[94vh] overflow-y-auto">
+      <div class="text-center mb-5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold tracking-widest uppercase mb-2">
           <span>🦆</span> Containment Online
         </div>
         <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white">F.L.O.I.D</h1>
-        <p class="text-xs sm:text-sm text-slate-400 mt-1">Facility Lobby &amp; Outdoor Containment</p>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">Safe Lobby, Facility &amp; Sector B</p>
+        <div class="mt-2 inline-flex items-center gap-3 text-xs font-mono text-amber-300 bg-slate-900/80 border border-slate-700/80 rounded-full px-3 py-1">
+          <span>✨ XP: <strong id="menuXpLabel">0</strong></span>
+          <button id="menuShopBtn" type="button" class="text-fuchsia-300 hover:text-fuchsia-200 font-bold underline cursor-pointer">
+            Cosmetics Shop
+          </button>
+        </div>
       </div>
 
-      <!-- Player Name & Color -->
-      <div class="space-y-4 mb-6">
+      <!-- Player Name, Secret Owner Key & Suit Color -->
+      <div class="space-y-4 mb-5">
         <div>
           <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Your Name</label>
           <input id="playerNameInput" type="text" maxlength="14" placeholder="Enter nickname..."
             class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white focus:outline-none focus:border-amber-400 transition" />
+        </div>
+        <div id="ownerKeyRow" class="hidden">
+          <label class="block text-xs uppercase tracking-wider text-amber-300 mb-1.5 font-semibold">Owner Key (DoogieSnoogie Only)</label>
+          <input id="ownerKeyInput" type="password" maxlength="32" placeholder="Enter secret key..."
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-amber-500/50 text-white focus:outline-none focus:border-amber-300 transition" />
         </div>
         <div>
           <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Suit Color</label>
@@ -80,21 +91,21 @@
         </div>
       </div>
 
-      <!-- Connection Buttons -->
+      <!-- Multiplayer & Solo Buttons -->
       <div class="space-y-3">
-        <button id="hostBtn" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold tracking-wide transition shadow-lg shadow-amber-500/20 cursor-pointer">
+        <button id="hostBtn" type="button" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold tracking-wide transition shadow-lg shadow-amber-500/20 cursor-pointer">
           Host Online Room (Get Code)
         </button>
 
         <div class="flex gap-2">
           <input id="joinCodeInput" type="text" maxlength="4" placeholder="CODE"
             class="w-28 px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-center font-mono font-bold tracking-widest uppercase text-white focus:outline-none focus:border-teal-400" />
-          <button id="joinBtn" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold transition cursor-pointer">
+          <button id="joinBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold transition cursor-pointer">
             Join Friend
           </button>
         </div>
 
-        <button id="soloBtn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-600/60 transition cursor-pointer">
+        <button id="soloBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-600/60 transition cursor-pointer">
           Play Solo / Offline Test
         </button>
       </div>
@@ -102,9 +113,33 @@
       <p id="statusMsg" class="text-xs text-center text-amber-300 mt-4 min-h-[1rem]"></p>
 
       <div class="mt-4 pt-4 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
-        <span>PC: WASD + Shift</span>
+        <span>PC: WASD + Shift + E</span>
         <span>Mobile: Joystick + Buttons</span>
       </div>
+    </div>
+  </div>
+
+  <!-- COSMETICS SHOP MODAL -->
+  <div id="shopModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-5 sm:p-6 w-full max-w-lg shadow-2xl border border-fuchsia-500/30 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
+            <span>🛍️</span> XP Cosmetics Shop
+          </h2>
+          <p class="text-xs text-slate-400">Earn +10 XP every second outside the safe zone!</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl">
+            ✨ <span id="shopXpValue">0</span> XP
+          </div>
+          <button id="closeShopBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-3 py-2 rounded-xl cursor-pointer">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div id="shopItemsList" class="overflow-y-auto space-y-2.5 py-4 pr-1"></div>
     </div>
   </div>
 
@@ -112,9 +147,9 @@
   <div id="hud" class="hidden fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
     <!-- Top Bar -->
     <div class="flex items-start justify-between gap-2">
-      <!-- Room & Zone Badge -->
+      <!-- Room, Zone, XP & Player Badges -->
       <div class="flex flex-col gap-2 pointer-events-auto">
-        <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-lg">
+        <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-lg flex-wrap">
           <div>
             <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Room</div>
             <div id="roomCodeBadge" class="font-mono font-black text-amber-300 text-sm tracking-widest">SOLO</div>
@@ -123,6 +158,11 @@
           <div>
             <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Zone</div>
             <div id="zoneBadge" class="font-bold text-xs text-emerald-300">SAFE LOBBY</div>
+          </div>
+          <div class="h-7 w-px bg-slate-700"></div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">XP</div>
+            <div id="hudXpBadge" class="font-mono font-black text-xs text-amber-300">0</div>
           </div>
           <div class="h-7 w-px bg-slate-700"></div>
           <div>
@@ -140,34 +180,39 @@
         </div>
       </div>
 
-      <!-- Audio & Respawn Controls -->
-      <div class="flex gap-2 pointer-events-auto">
-        <button id="audioToggleBtn" class="glass hover:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+      <!-- Top-Right Action Controls -->
+      <div class="flex gap-2 pointer-events-auto flex-wrap justify-end">
+        <button id="hudShopBtn" type="button" class="glass hover:bg-slate-800 border border-fuchsia-400/40 text-fuchsia-200 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <span>🛍️</span>
+          <span>Cosmetics</span>
+        </button>
+        <button id="audioToggleBtn" type="button" class="glass hover:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
           <span id="audioIcon">🔇</span>
           <span class="hidden sm:inline">Sound</span>
         </button>
-        <button id="copyCodeBtn" class="hidden glass hover:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-amber-300 cursor-pointer">
+        <button id="copyCodeBtn" type="button" class="hidden glass hover:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-amber-300 cursor-pointer">
           Copy Code
         </button>
       </div>
     </div>
 
-    <!-- Bottom Bar: Emotes + Mobile Controls -->
+    <!-- Bottom Bar: Joystick + Emotes + Interact & Run Buttons -->
     <div class="flex items-end justify-between w-full gap-2">
-      <!-- Virtual Joystick (Mobile / Touch friendly) -->
+      <!-- Virtual Joystick -->
       <div id="joystickZone" class="pointer-events-auto w-28 h-28 sm:w-32 sm:h-32 rounded-full glass border-2 border-white/15 relative flex items-center justify-center touch-none">
         <div id="joystickKnob" class="w-12 h-12 rounded-full bg-amber-400/80 border-2 border-white/60 shadow-lg absolute"></div>
       </div>
 
       <!-- Quick Emote Bar -->
       <div id="emoteBar" class="pointer-events-auto glass rounded-2xl p-1.5 flex items-center gap-1 shadow-lg"></div>
-      <!-- Mobile Sprint & Interact Buttons -->
+
+      <!-- Interact & Sprint Buttons -->
       <div class="pointer-events-auto flex flex-col gap-2 items-end">
-        <button id="interactBtn" class="w-16 h-16 rounded-full glass border-2 border-slate-500/40 active:scale-95 flex flex-col items-center justify-center text-slate-400 font-bold text-[10px] tracking-wider shadow-lg transition cursor-pointer">
+        <button id="interactBtn" type="button" class="w-16 h-16 rounded-full glass border-2 border-slate-500/40 active:scale-95 flex flex-col items-center justify-center text-slate-400 font-bold text-[10px] tracking-wider shadow-lg transition cursor-pointer">
           <span class="text-lg">🚪</span>
           E / USE
         </button>
-        <button id="sprintBtn" class="w-16 h-16 rounded-full glass border-2 border-amber-400/50 active:bg-amber-500/40 active:scale-95 flex flex-col items-center justify-center text-amber-300 font-bold text-[10px] tracking-wider shadow-lg cursor-pointer">
+        <button id="sprintBtn" type="button" class="w-16 h-16 rounded-full glass border-2 border-amber-400/50 active:bg-amber-500/40 active:scale-95 flex flex-col items-center justify-center text-amber-300 font-bold text-[10px] tracking-wider shadow-lg cursor-pointer">
           <span class="text-lg">🏃</span>
           RUN
         </button>
@@ -181,8 +226,7 @@
   <script>
     /**
      * =========================================================================
-     *  🛠️ EASY EDIT SECTION — CHANGE EVERYTHING ABOUT F.L.O.I.D HERE!
-     *  Save this file in VS Code and Live Server will auto-reload.
+     *  🛠️ EASY EDIT SECTION — CONFIG BLOCK
      * =========================================================================
      */
     const CONFIG = {
@@ -193,7 +237,11 @@
       staminaDrain: 34,
       staminaRegen: 22,
 
-      // Bright pink restored prominently alongside other suit colors
+      // +10 XP earned per second ONLY when outside the safe zone
+      xpPerSecondOutsideSafe: 10,
+      saveStorageKey: "floid_save_v1",
+
+      // Hot pink (#ff4fa3) first in playerColors
       playerColors: [
         "#ff4fa3", // Hot Pink
         "#38bdf8", // Cyan
@@ -205,40 +253,112 @@
         "#e2e8f0", // White
       ],
 
-      // Visual theme colors (Easily recolor the map right here!)
+      // Facility & Safe Zone palette
       colors: {
-        floor: "#7a828c",          // Medium-light concrete gray facility floor
-        floorAlt: "#858d97",       // Subtle alternating concrete tile
-        wallTop: "#3a6073",        // Crisp brighter industrial blue-teal wall cap
-        wallSide: "#1f3b4d",       // Deep slate blue-teal wall body
-        wallBorder: "#13242f",     // Dark bevel/shadow edge around walls
-        safeFloor: "#9ea7a3",      // Slightly warmer, lighter gray safe lobby floor
-        safeFloorAlt: "#aab3af",   // Alternating safe lobby tile
-        lobbyBorder: "#10b981",    // Clear glowing emerald/teal safe zone border
+        floor: "#7a828c",
+        floorAlt: "#858d97",
+        wallTop: "#3a6073",
+        wallSide: "#1f3b4d",
+        wallBorder: "#13242f",
+        safeFloor: "#9ea7a3",
+        safeFloorAlt: "#aab3af",
+        lobbyBorder: "#10b981",
         doorGlow: "#fbbf24",
       },
 
-      // Original scary yellow duck (Main Facility)
+      // Standard Duck (Main Facility)
       duck: {
-        patrolSpeed: 105,
-        chaseSpeed: 175,
-        visionRange: 340,
-        radius: 28,
+        patrolSpeed: 110,
+        chaseSpeed: 182,
+        visionRange: 360,
+        radius: 26,
         quackIntervalMin: 1.0,
         quackIntervalMax: 4.0,
+        pathRecalcInterval: 0.22,
       },
 
-      // Second faster Red Duck (Sector B behind the blast door)
+      // Faster Red Duck (Sector B behind blast door 'D')
       redDuck: {
-        patrolSpeed: 135,
-        chaseSpeed: 215,
-        visionRange: 400,
-        radius: 30,
+        patrolSpeed: 140,
+        chaseSpeed: 222,
+        visionRange: 420,
+        radius: 28,
         quackIntervalMin: 0.75,
         quackIntervalMax: 3.2,
+        pathRecalcInterval: 0.18,
       },
 
-      // Room labels drawn on the floor so you and your friend can call out locations!
+      // Secret key required to claim "DoogieSnoogie" and yellow OWNER tag
+      ownerSecretKey: "DoogieMcScoobie",
+
+      // Cosmetics Shop items
+      cosmetics: [
+        {
+          id: "none",
+          name: "Standard Suit",
+          slot: "none",
+          cost: 0,
+          icon: "🧥",
+          desc: "Clean facility issue suit with no extra flair.",
+          color: "#94a3b8",
+        },
+        {
+          id: "duck_crest",
+          name: "Duck Crest",
+          slot: "hat",
+          cost: 60,
+          icon: "🦆",
+          desc: "A bold little decoy duck crest perched on your head.",
+          color: "#facc15",
+        },
+        {
+          id: "warning_halo",
+          name: "Warning Halo",
+          slot: "hat",
+          cost: 120,
+          icon: "⚠️",
+          desc: "Floating hazard ring above your visor.",
+          color: "#fbbf24",
+        },
+        {
+          id: "golden_crown",
+          name: "Containment Crown",
+          slot: "hat",
+          cost: 220,
+          icon: "👑",
+          desc: "Shiny royal crown for veteran facility survivors.",
+          color: "#fde047",
+        },
+        {
+          id: "neon_ring",
+          name: "Neon Ring",
+          slot: "aura",
+          cost: 100,
+          icon: "⭕",
+          desc: "Pulsing cyan-magenta energy ring around your character.",
+          color: "#22d3ee",
+        },
+        {
+          id: "shadow_trail",
+          name: "Shadow Trail",
+          slot: "aura",
+          cost: 160,
+          icon: "🌑",
+          desc: "Dark eerie afterimage trail as you move and sprint.",
+          color: "#a855f7",
+        },
+        {
+          id: "void_spark",
+          name: "Void Spark",
+          slot: "aura",
+          cost: 260,
+          icon: "✨",
+          desc: "Orbiting void sparks that trail behind your movement.",
+          color: "#ff4fa3",
+        },
+      ],
+
+      // Room labels drawn on the facility floor
       roomLabels: [
         { x: 10.5, y: 10.5, text: "SAFE LOBBY",            color: "rgba(6, 95, 70, 0.55)" },
         { x: 4.0,  y: 4.0,  text: "GENERATOR ROOM",        color: "rgba(15, 23, 42, 0.42)" },
@@ -252,7 +372,7 @@
         { x: 26.5, y: 16.5, text: "CRYO VAULT",            color: "rgba(153, 27, 27, 0.48)" },
       ],
 
-      // Quick emote buttons shown at the bottom of the screen
+      // Quick emote buttons
       emotes: [
         { id: "wave",  icon: "👋", label: "Hi!" },
         { id: "quack", icon: "🦆", label: "QUACK" },
@@ -261,7 +381,7 @@
         { id: "light", icon: "🔦", label: "Look" },
       ],
 
-      // Simple Flickering Emergency Lights (in grid coordinates)
+      // Flickering Emergency Lights
       emergencyLights: [
         { x: 4.0,  y: 4.0,  color: "#fbbf24" },
         { x: 17.0, y: 4.0,  color: "#38bdf8" },
@@ -275,12 +395,12 @@
       ],
 
       /**
-       * EXPANDED MAP LAYOUT (33 x 21 Grid)
+       * 33x21 GRID MAP
        *   '#' = Solid Wall
-       *   '.' = Facility Floor (Ducks can chase here!)
-       *   'S' = Safe Lobby Floor (Ducks CANNOT enter!)
-       *   'P' = Spawn Point (also Safe Lobby)
-       *   'D' = Heavy Blast Door (Press E / INTERACT to open!)
+       *   '.' = Facility Floor (Ducks chase here; +10 XP/sec outside safe zone)
+       *   'S' = Safe Lobby Floor (Ducks avoid; no survival XP)
+       *   'P' = Spawn Point (Safe Lobby)
+       *   'D' = Blast Door (Toggle with 'E' or Interact button)
        */
       map: [
         "#################################",
@@ -309,7 +429,7 @@
 
     /**
      * =========================================================================
-     *  ENGINE & MULTIPLAYER (You usually don't need to touch below!)
+     *  CORE ENGINE, PATHFINDING, SAVE DATA & MULTIPLAYER
      * =========================================================================
      */
     const ROWS = CONFIG.map.length;
@@ -321,7 +441,46 @@
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    // Door registry (keyed by "gx,gy") so doors open/close and sync cleanly
+    // --- Persistent Save Data (localStorage: floid_save_v1) ---
+    function loadSaveData() {
+      const fallback = {
+        xp: 0,
+        unlockedCosmetics: ["none"],
+        equippedCosmetic: "none",
+      };
+      try {
+        const raw = localStorage.getItem(CONFIG.saveStorageKey);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        const validIds = new Set(CONFIG.cosmetics.map((c) => c.id));
+        const unlocked = Array.isArray(parsed.unlockedCosmetics)
+          ? [...new Set(["none", ...parsed.unlockedCosmetics.filter((id) => validIds.has(id))])]
+          : ["none"];
+        const equipped = validIds.has(parsed.equippedCosmetic) && unlocked.includes(parsed.equippedCosmetic)
+          ? parsed.equippedCosmetic
+          : "none";
+        return {
+          xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
+          unlockedCosmetics: unlocked,
+          equippedCosmetic: equipped,
+        };
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    const saveData = loadSaveData();
+
+    function persistSaveData() {
+      try {
+        localStorage.setItem(CONFIG.saveStorageKey, JSON.stringify(saveData));
+      } catch (e) {
+        // Ignore storage errors if blocked
+      }
+      refreshXpDisplays();
+    }
+
+    // Blast Doors registry
     const doors = new Map();
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
@@ -336,7 +495,6 @@
       return d ? d.open : false;
     }
 
-    // Helper: Find tile type at grid coordinate
     function getTile(gx, gy) {
       if (gy < 0 || gy >= ROWS || gx < 0 || gx >= COLS) return "#";
       return CONFIG.map[gy][gx];
@@ -362,7 +520,7 @@
 
     const SPAWN = findSpawn();
 
-    // --- Synthesized Web Audio (No external MP3 files needed!) ---
+    // --- Synthesized Web Audio ---
     const AudioSys = {
       ctx: null,
       enabled: false,
@@ -462,6 +620,21 @@
         osc.connect(gain).connect(this.ctx.destination);
         osc.start(now);
         osc.stop(now + 0.4);
+      },
+      playBuy() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.11, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.18);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.2);
+        });
       }
     };
 
@@ -470,13 +643,15 @@
     let isHost = true;
     let roomCode = "SOLO";
     let peer = null;
-    let connections = new Map(); // For host: peerId -> DataConnection
-    let hostConn = null;         // For client: DataConnection to host
+    let connections = new Map();
+    let hostConn = null;
 
     const myPlayer = {
       id: "local",
       name: "Player",
+      isVerifiedOwner: false,
       color: CONFIG.playerColors[0],
+      cosmetic: saveData.equippedCosmetic,
       x: SPAWN.x,
       y: SPAWN.y,
       angle: 0,
@@ -484,27 +659,31 @@
       emote: null,
       emoteTimer: 0,
       bonkCooldown: 0,
+      xpTickTimer: 0,
+      trailPoints: [],
     };
 
-    // Other connected players
     const remotePlayers = new Map();
+    const floatingPopups = [];
 
-    // The F.L.O.I.D. Duck monster (Host simulates, clients receive synced pos)
+    // Standard Duck (Main Facility)
     const duck = {
       x: 4 * T + T / 2,
       y: 4 * T + T / 2,
       angle: 0,
-      targetX: 17 * T,
-      targetY: 4 * T,
+      targetX: 17 * T + T / 2,
+      targetY: 4 * T + T / 2,
       chasing: false,
       waddle: 0,
       quackTimer: 2.0,
       isRed: false,
       minGx: 1,
       maxGx: 19,
+      path: [],
+      pathTimer: 0,
     };
 
-    // Second faster Red Duck inside Sector B behind the blast door
+    // Faster Red Duck (Sector B behind blast door 'D')
     const redDuck = {
       x: 26 * T + T / 2,
       y: 10 * T + T / 2,
@@ -517,6 +696,8 @@
       isRed: true,
       minGx: 21,
       maxGx: 31,
+      path: [],
+      pathTimer: 0,
     };
 
     // Input State
@@ -527,10 +708,15 @@
 
     // --- UI Setup ---
     const menuOverlay = document.getElementById("menuOverlay");
+    const shopModal = document.getElementById("shopModal");
+    const shopItemsList = document.getElementById("shopItemsList");
     const hud = document.getElementById("hud");
     const statusMsg = document.getElementById("statusMsg");
     const roomCodeBadge = document.getElementById("roomCodeBadge");
     const zoneBadge = document.getElementById("zoneBadge");
+    const hudXpBadge = document.getElementById("hudXpBadge");
+    const menuXpLabel = document.getElementById("menuXpLabel");
+    const shopXpValue = document.getElementById("shopXpValue");
     const playerCountBadge = document.getElementById("playerCountBadge");
     const staminaBar = document.getElementById("staminaBar");
     const copyCodeBtn = document.getElementById("copyCodeBtn");
@@ -544,10 +730,107 @@
       toast._t = setTimeout(() => toast.classList.add("hidden"), 2200);
     }
 
+    function refreshXpDisplays() {
+      const formatted = saveData.xp.toLocaleString();
+      hudXpBadge.textContent = formatted;
+      menuXpLabel.textContent = formatted;
+      shopXpValue.textContent = formatted;
+    }
+    refreshXpDisplays();
+
+    function spawnPopup(x, y, text, color = "#fde047") {
+      floatingPopups.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+    }
+
+    // --- Cosmetics Shop UI ---
+    function renderShop() {
+      refreshXpDisplays();
+      shopItemsList.innerHTML = "";
+      CONFIG.cosmetics.forEach((item) => {
+        const unlocked = saveData.unlockedCosmetics.includes(item.id);
+        const equipped = saveData.equippedCosmetic === item.id;
+        const canAfford = saveData.xp >= item.cost;
+
+        const row = document.createElement("div");
+        row.className = "rounded-2xl p-3 bg-slate-900/85 border flex items-center justify-between gap-3 " +
+          (equipped ? "border-emerald-400/60" : unlocked ? "border-slate-700" : "border-slate-800");
+
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-3 min-w-0";
+        left.innerHTML = `
+          <div class="w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center text-2xl shrink-0 border border-white/10">
+            ${item.icon}
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-sm text-white">${item.name}</span>
+              <span class="text-[10px] uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">${item.slot === "none" ? "Base" : item.slot}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate">${item.desc}</p>
+          </div>
+        `;
+
+        const actionBtn = document.createElement("button");
+        actionBtn.type = "button";
+        if (equipped) {
+          actionBtn.className = "px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold text-xs shrink-0 cursor-default";
+          actionBtn.textContent = "Equipped";
+        } else if (unlocked) {
+          actionBtn.className = "px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shrink-0 cursor-pointer";
+          actionBtn.textContent = "Equip";
+          actionBtn.onclick = () => {
+            saveData.equippedCosmetic = item.id;
+            myPlayer.cosmetic = item.id;
+            persistSaveData();
+            renderShop();
+            showToast("Equipped " + item.name);
+          };
+        } else {
+          actionBtn.className = "px-3.5 py-2 rounded-xl font-bold text-xs shrink-0 " +
+            (canAfford
+              ? "bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer"
+              : "bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed");
+          actionBtn.textContent = `Buy (${item.cost} XP)`;
+          actionBtn.disabled = !canAfford;
+          actionBtn.onclick = () => {
+            if (saveData.xp < item.cost || saveData.unlockedCosmetics.includes(item.id)) return;
+            saveData.xp -= item.cost;
+            saveData.unlockedCosmetics.push(item.id);
+            saveData.equippedCosmetic = item.id;
+            myPlayer.cosmetic = item.id;
+            AudioSys.playBuy();
+            persistSaveData();
+            renderShop();
+            showToast("Unlocked & equipped " + item.name + "!");
+          };
+        }
+
+        row.appendChild(left);
+        row.appendChild(actionBtn);
+        shopItemsList.appendChild(row);
+      });
+    }
+
+    function openShop() {
+      renderShop();
+      shopModal.classList.remove("hidden");
+    }
+    function closeShop() {
+      shopModal.classList.add("hidden");
+    }
+
+    document.getElementById("menuShopBtn").onclick = openShop;
+    document.getElementById("hudShopBtn").onclick = openShop;
+    document.getElementById("closeShopBtn").onclick = closeShop;
+    shopModal.addEventListener("click", (e) => {
+      if (e.target === shopModal) closeShop();
+    });
+
     // Color picker
     const colorPicker = document.getElementById("colorPicker");
     CONFIG.playerColors.forEach((c, i) => {
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "w-8 h-8 rounded-full border-2 transition cursor-pointer " + (i === 0 ? "border-white scale-110" : "border-transparent");
       btn.style.backgroundColor = c;
       btn.onclick = () => {
@@ -565,12 +848,23 @@
     const emoteBar = document.getElementById("emoteBar");
     CONFIG.emotes.forEach((em) => {
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "w-10 h-10 sm:w-11 sm:h-11 rounded-xl hover:bg-white/15 active:scale-90 flex items-center justify-center text-xl transition cursor-pointer";
       btn.title = em.label;
       btn.textContent = em.icon;
       btn.onclick = () => sendEmote(em.icon + " " + em.label);
       emoteBar.appendChild(btn);
     });
+
+    function broadcastPacket(packet) {
+      if (isHost) {
+        connections.forEach((conn) => {
+          if (conn && conn.open) conn.send(packet);
+        });
+      } else if (hostConn && hostConn.open) {
+        hostConn.send(packet);
+      }
+    }
 
     function sendEmote(text) {
       myPlayer.emote = text;
@@ -579,7 +873,6 @@
       broadcastPacket({ type: "emote", id: myPlayer.id, emote: text });
     }
 
-    // Random 4-letter Room Code
     function generateCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
       let out = "";
@@ -587,30 +880,45 @@
       return out;
     }
 
+    // Secret key check for "DoogieSnoogie" and OWNER tag
     function readProfile() {
       const raw = document.getElementById("playerNameInput").value.trim();
-      myPlayer.name = raw || "Player" + Math.floor(Math.random() * 99);
+      const keyInput = document.getElementById("ownerKeyInput").value;
+      const wantsOwnerName = raw.toLowerCase() === "doogiesnoogie";
+      const validKey = keyInput === CONFIG.ownerSecretKey && CONFIG.ownerSecretKey !== "CHANGE-ME-BEFORE-SHARING";
+
+      if (wantsOwnerName && validKey) {
+        myPlayer.name = "DoogieSnoogie";
+        myPlayer.isVerifiedOwner = true;
+      } else if (wantsOwnerName) {
+        myPlayer.name = "Player" + Math.floor(Math.random() * 99);
+        myPlayer.isVerifiedOwner = false;
+      } else {
+        myPlayer.name = raw || "Player" + Math.floor(Math.random() * 99);
+        myPlayer.isVerifiedOwner = false;
+      }
     }
+
+    const playerNameInputEl = document.getElementById("playerNameInput");
+    const ownerKeyRowEl = document.getElementById("ownerKeyRow");
+    function syncOwnerKeyVisibility() {
+      const isReserved = playerNameInputEl.value.trim().toLowerCase() === "doogiesnoogie";
+      ownerKeyRowEl.classList.toggle("hidden", !isReserved);
+    }
+    playerNameInputEl.addEventListener("input", syncOwnerKeyVisibility);
 
     function enterGame() {
       started = true;
+      myPlayer.x = SPAWN.x;
+      myPlayer.y = SPAWN.y;
+      myPlayer.cosmetic = saveData.equippedCosmetic;
+      camX = SPAWN.x;
+      camY = SPAWN.y;
       menuOverlay.classList.add("hidden");
       hud.classList.remove("hidden");
       roomCodeBadge.textContent = roomCode;
-      if (roomCode !== "SOLO") copyCodeBtn.classList.remove("hidden");
-      AudioSys.init();
-      resize();
-    }
-
-    // --- PeerJS Multiplayer ---
-    function broadcastPacket(data) {
-      if (isHost) {
-        connections.forEach((conn) => {
-          if (conn.open) conn.send(data);
-        });
-      } else if (hostConn && hostConn.open) {
-        hostConn.send(data);
-      }
+      copyCodeBtn.classList.toggle("hidden", roomCode === "SOLO");
+      refreshXpDisplays();
     }
 
     function handleIncomingData(fromId, data) {
@@ -622,7 +930,6 @@
           lastSeen: performance.now(),
         });
         if (isHost) {
-          // Relay to other clients
           connections.forEach((conn, id) => {
             if (id !== fromId && conn.open) conn.send(data);
           });
@@ -733,7 +1040,7 @@
       isHost = true;
       roomCode = "SOLO";
       enterGame();
-      showToast("Solo mode — watch out for the ducks!");
+      showToast("Solo mode — earn +10 XP/sec outside the lobby!");
     };
 
     copyCodeBtn.onclick = () => {
@@ -752,7 +1059,7 @@
 
     document.getElementById("audioToggleBtn").onclick = () => AudioSys.toggle();
 
-    // --- Door Interaction ---
+    // --- Door Interaction ('E' or Interact Button) ---
     function getNearbyDoor() {
       let nearest = null;
       let minDist = T * 1.65;
@@ -782,6 +1089,10 @@
     // --- Input Listeners ---
     window.addEventListener("keydown", (e) => {
       keys[e.code] = true;
+      if (e.code === "Escape" && !shopModal.classList.contains("hidden")) {
+        closeShop();
+        return;
+      }
       if (e.code === "KeyE" && started && !e.repeat) {
         const d = getNearbyDoor();
         if (d) tryInteract();
@@ -791,7 +1102,6 @@
     });
     window.addEventListener("keyup", (e) => (keys[e.code] = false));
 
-    // Interact & Sprint Touch Buttons
     const interactBtn = document.getElementById("interactBtn");
     interactBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -840,14 +1150,14 @@
       joyKnob.style.transform = "translate(0px, 0px)";
     });
 
-    // --- Collision Helper (Circle vs Tile Grid) ---
-    function moveWithCollisions(ent, dx, dy, radius, blockSafe = false) {
-      // X axis
-      const nx = ent.x + dx;
-      if (!hitsWall(nx, ent.y, radius, blockSafe)) ent.x = nx;
-      // Y axis
-      const ny = ent.y + dy;
-      if (!hitsWall(ent.x, ny, radius, blockSafe)) ent.y = ny;
+    // --- Collision & BFS Grid Pathfinding ---
+    function isDuckWalkableTile(gx, gy) {
+      if (gy < 0 || gy >= ROWS || gx < 0 || gx >= COLS) return false;
+      const t = CONFIG.map[gy][gx];
+      if (t === "#") return false;
+      if (t === "S" || t === "P") return false; // Ducks avoid the Safe Lobby
+      if (t === "D" && !isDoorOpen(gx, gy)) return false; // Closed blast doors block pathing
+      return true;
     }
 
     function hitsWall(cx, cy, r, blockSafe) {
@@ -866,15 +1176,150 @@
       return false;
     }
 
+    // Smooth wall-sliding movement with slight corner-nudge fallback for ducks
+    function moveWithCollisions(ent, dx, dy, radius, blockSafe = false, allowCornerNudge = false) {
+      let moved = false;
+      const nx = ent.x + dx;
+      if (!hitsWall(nx, ent.y, radius, blockSafe)) {
+        ent.x = nx;
+        moved = true;
+      }
+      const ny = ent.y + dy;
+      if (!hitsWall(ent.x, ny, radius, blockSafe)) {
+        ent.y = ny;
+        moved = true;
+      }
+
+      if (!moved && allowCornerNudge && (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01)) {
+        const step = Math.hypot(dx, dy);
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          for (const sign of [-1, 1]) {
+            const nudgeY = sign * step * 0.75;
+            if (!hitsWall(ent.x, ent.y + nudgeY, radius, blockSafe)) {
+              ent.y += nudgeY;
+              break;
+            }
+          }
+        } else {
+          for (const sign of [-1, 1]) {
+            const nudgeX = sign * step * 0.75;
+            if (!hitsWall(ent.x + nudgeX, ent.y, radius, blockSafe)) {
+              ent.x += nudgeX;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // Breadth-First Search (BFS) on the 33x21 grid to route around walls ('#') and closed doors ('D')
+    function findBfsPath(startWx, startWy, goalWx, goalWy) {
+      const startGx = Math.max(0, Math.min(COLS - 1, Math.floor(startWx / T)));
+      const startGy = Math.max(0, Math.min(ROWS - 1, Math.floor(startWy / T)));
+      let goalGx = Math.max(0, Math.min(COLS - 1, Math.floor(goalWx / T)));
+      let goalGy = Math.max(0, Math.min(ROWS - 1, Math.floor(goalWy / T)));
+
+      // If goal tile isn't directly walkable (e.g., player just stepped on border), find closest walkable neighbor
+      if (!isDuckWalkableTile(goalGx, goalGy)) {
+        const neighbors = [
+          [1, 0], [-1, 0], [0, 1], [0, -1],
+          [1, 1], [1, -1], [-1, 1], [-1, -1],
+        ];
+        let found = false;
+        for (const [ox, oy] of neighbors) {
+          const tx = goalGx + ox;
+          const ty = goalGy + oy;
+          if (isDuckWalkableTile(tx, ty)) {
+            goalGx = tx;
+            goalGy = ty;
+            found = true;
+            break;
+          }
+        }
+        if (!found) return [];
+      }
+
+      if (startGx === goalGx && startGy === goalGy) {
+        return [{ x: goalWx, y: goalWy }];
+      }
+
+      const total = ROWS * COLS;
+      const visited = new Uint8Array(total);
+      const parent = new Int32Array(total).fill(-1);
+      const queue = new Int32Array(total);
+      let head = 0;
+      let tail = 0;
+
+      const startIdx = startGy * COLS + startGx;
+      const goalIdx = goalGy * COLS + goalGx;
+      visited[startIdx] = 1;
+      queue[tail++] = startIdx;
+
+      const dirs = [
+        [1, 0], [-1, 0], [0, 1], [0, -1],
+      ];
+
+      let reached = false;
+      while (head < tail) {
+        const curr = queue[head++];
+        if (curr === goalIdx) {
+          reached = true;
+          break;
+        }
+        const cx = curr % COLS;
+        const cy = (curr - cx) / COLS;
+
+        for (let i = 0; i < 4; i++) {
+          const nx = cx + dirs[i][0];
+          const ny = cy + dirs[i][1];
+          if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+          const nIdx = ny * COLS + nx;
+          if (visited[nIdx]) continue;
+          if (!isDuckWalkableTile(nx, ny)) continue;
+          visited[nIdx] = 1;
+          parent[nIdx] = curr;
+          queue[tail++] = nIdx;
+        }
+      }
+
+      if (!reached) return [];
+
+      const waypoints = [];
+      let trace = goalIdx;
+      while (trace !== -1 && trace !== startIdx) {
+        const wxTile = trace % COLS;
+        const wyTile = (trace - wxTile) / COLS;
+        waypoints.push({
+          x: wxTile * T + T / 2,
+          y: wyTile * T + T / 2,
+        });
+        trace = parent[trace];
+      }
+      waypoints.reverse();
+
+      // Aim final waypoint accurately toward target when chasing
+      if (waypoints.length > 0 && !isSafeTile(goalWx, goalWy)) {
+        const last = waypoints[waypoints.length - 1];
+        last.x = goalWx;
+        last.y = goalWy;
+      }
+      return waypoints;
+    }
+
     function pickDuckPatrolPoint(dEnt) {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 80; i++) {
         const gx = dEnt.minGx + Math.floor(Math.random() * (dEnt.maxGx - dEnt.minGx + 1));
         const gy = 1 + Math.floor(Math.random() * (ROWS - 2));
-        const t = getTile(gx, gy);
-        if (t === ".") {
-          dEnt.targetX = gx * T + T / 2;
-          dEnt.targetY = gy * T + T / 2;
-          return;
+        if (isDuckWalkableTile(gx, gy)) {
+          const wx = gx * T + T / 2;
+          const wy = gy * T + T / 2;
+          const testPath = findBfsPath(dEnt.x, dEnt.y, wx, wy);
+          if (testPath.length > 0) {
+            dEnt.targetX = wx;
+            dEnt.targetY = wy;
+            dEnt.path = testPath;
+            return;
+          }
         }
       }
     }
@@ -891,22 +1336,48 @@
         }
       }
 
+      const wasChasing = dEnt.chasing;
       if (closest) {
         dEnt.chasing = true;
         dEnt.targetX = closest.x;
         dEnt.targetY = closest.y;
       } else {
         dEnt.chasing = false;
-        if (Math.hypot(dEnt.targetX - dEnt.x, dEnt.targetY - dEnt.y) < 40) {
+        if (wasChasing || dEnt.path.length === 0 || Math.hypot(dEnt.targetX - dEnt.x, dEnt.targetY - dEnt.y) < 36) {
           pickDuckPatrolPoint(dEnt);
         }
       }
 
-      const dx = dEnt.targetX - dEnt.x;
-      const dy = dEnt.targetY - dEnt.y;
+      dEnt.pathTimer -= dt;
+      if (dEnt.pathTimer <= 0 || dEnt.path.length === 0) {
+        dEnt.pathTimer = cfg.pathRecalcInterval || 0.2;
+        dEnt.path = findBfsPath(dEnt.x, dEnt.y, dEnt.targetX, dEnt.targetY);
+      }
+
+      let moveGoalX = dEnt.targetX;
+      let moveGoalY = dEnt.targetY;
+      if (dEnt.path.length > 0) {
+        const nextWp = dEnt.path[0];
+        moveGoalX = nextWp.x;
+        moveGoalY = nextWp.y;
+        const reachDist = dEnt.path.length === 1 ? 14 : 20;
+        if (Math.hypot(nextWp.x - dEnt.x, nextWp.y - dEnt.y) < reachDist) {
+          dEnt.path.shift();
+          if (dEnt.path.length > 0) {
+            moveGoalX = dEnt.path[0].x;
+            moveGoalY = dEnt.path[0].y;
+          }
+        }
+      }
+
+      const dx = moveGoalX - dEnt.x;
+      const dy = moveGoalY - dEnt.y;
       const dlen = Math.hypot(dx, dy) || 1;
       const dSpeed = dEnt.chasing ? cfg.chaseSpeed : cfg.patrolSpeed;
-      moveWithCollisions(dEnt, (dx / dlen) * dSpeed * dt, (dy / dlen) * dSpeed * dt, cfg.radius, true);
+      const stepX = (dx / dlen) * dSpeed * dt;
+      const stepY = (dy / dlen) * dSpeed * dt;
+
+      moveWithCollisions(dEnt, stepX, stepY, cfg.radius, true, true);
       dEnt.angle = Math.atan2(dy, dx);
 
       for (const p of candidates) {
@@ -926,6 +1397,7 @@
     function triggerBonk() {
       if (myPlayer.bonkCooldown > 0) return;
       myPlayer.bonkCooldown = 2.0;
+      myPlayer.xpTickTimer = 0;
       AudioSys.playBonk();
       myPlayer.x = SPAWN.x;
       myPlayer.y = SPAWN.y;
@@ -947,7 +1419,6 @@
         if (myPlayer.emoteTimer <= 0) myPlayer.emote = null;
       }
 
-      // Movement vector
       let mx = joystickVec.x;
       let my = joystickVec.y;
       if (keys["KeyW"] || keys["ArrowUp"]) my -= 1;
@@ -971,21 +1442,45 @@
 
       const speed = sprinting ? CONFIG.sprintSpeed : CONFIG.playerSpeed;
       if (moving) {
-        moveWithCollisions(myPlayer, mx * speed * dt, my * speed * dt, CONFIG.playerRadius, false);
+        moveWithCollisions(myPlayer, mx * speed * dt, my * speed * dt, CONFIG.playerRadius, false, false);
         myPlayer.angle = Math.atan2(my, mx);
         stepTimer -= dt;
         if (stepTimer <= 0) {
           AudioSys.playStep();
           stepTimer = sprinting ? 0.24 : 0.38;
         }
+        myPlayer.trailPoints.push({ x: myPlayer.x, y: myPlayer.y, life: 0.45 });
       }
 
-      // Zone badge
+      for (let i = myPlayer.trailPoints.length - 1; i >= 0; i--) {
+        myPlayer.trailPoints[i].life -= dt;
+        if (myPlayer.trailPoints[i].life <= 0) myPlayer.trailPoints.splice(i, 1);
+      }
+
+      // Zone status & +10 XP/sec when outside safe zone
       const inSafe = isSafeTile(myPlayer.x, myPlayer.y);
-      zoneBadge.textContent = inSafe ? "SAFE LOBBY" : "FACILITY (DANGER)";
+      zoneBadge.textContent = inSafe ? "SAFE LOBBY" : "FACILITY (+10 XP/s)";
       zoneBadge.className = "font-bold text-xs " + (inSafe ? "text-emerald-300" : "text-rose-400 animate-pulse");
 
-      // Remote emote timers
+      if (!inSafe) {
+        myPlayer.xpTickTimer += dt;
+        if (myPlayer.xpTickTimer >= 1.0) {
+          myPlayer.xpTickTimer -= 1.0;
+          saveData.xp += CONFIG.xpPerSecondOutsideSafe;
+          persistSaveData();
+          spawnPopup(myPlayer.x, myPlayer.y - 34, `+${CONFIG.xpPerSecondOutsideSafe} XP`, "#fde047");
+        }
+      } else {
+        myPlayer.xpTickTimer = 0;
+      }
+
+      for (let i = floatingPopups.length - 1; i >= 0; i--) {
+        const pop = floatingPopups[i];
+        pop.y -= 28 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) floatingPopups.splice(i, 1);
+      }
+
       remotePlayers.forEach((p, id) => {
         if (p.emoteTimer > 0) {
           p.emoteTimer -= dt;
@@ -995,7 +1490,7 @@
       });
       playerCountBadge.textContent = String(1 + remotePlayers.size);
 
-      // Duck AI (Host simulates both ducks)
+      // Duck AI simulation on Host
       if (isHost) {
         const candidates = [myPlayer, ...remotePlayers.values()].filter(p => !isSafeTile(p.x, p.y));
         updateSingleDuck(duck, CONFIG.duck, candidates, dt);
@@ -1005,7 +1500,7 @@
         redDuck.waddle += dt * (redDuck.chasing ? 13 : 7);
       }
 
-      // Smooth door slide animation & mobile interact highlight
+      // Smooth door slide animation
       doors.forEach((d) => {
         const target = d.open ? 1 : 0;
         d.openAnim += (target - d.openAnim) * Math.min(1, dt * 10);
@@ -1019,7 +1514,7 @@
         interactBtn.classList.add("border-slate-500/40", "text-slate-400");
       }
 
-      // Proximity Duck Quack Warnings (both ducks)
+      // Proximity Duck Quack Warnings
       [
         { ent: duck, cfg: CONFIG.duck, basePitch: 0.95 },
         { ent: redDuck, cfg: CONFIG.redDuck, basePitch: 0.62 }
@@ -1033,7 +1528,7 @@
         }
       });
 
-      // Network Sync (~15 updates/sec)
+      // Multiplayer sync
       netTimer += dt;
       if (netTimer >= 0.065) {
         netTimer = 0;
@@ -1041,7 +1536,9 @@
           type: "playerState",
           id: myPlayer.id,
           name: myPlayer.name,
+          isVerifiedOwner: myPlayer.isVerifiedOwner,
           color: myPlayer.color,
+          cosmetic: myPlayer.cosmetic,
           x: myPlayer.x,
           y: myPlayer.y,
           angle: myPlayer.angle,
@@ -1075,17 +1572,104 @@
     }
     window.addEventListener("resize", resize);
 
+    function getCosmeticItem(id) {
+      return CONFIG.cosmetics.find((c) => c.id === id) || CONFIG.cosmetics[0];
+    }
+
+    function drawCosmeticAura(p, cos, time) {
+      if (!cos || cos.slot !== "aura") return;
+      ctx.save();
+      if (cos.id === "neon_ring") {
+        const pulse = 1 + Math.sin(time * 6) * 0.12;
+        ctx.strokeStyle = "#22d3ee";
+        ctx.shadowColor = "#e879f9";
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, (CONFIG.playerRadius + 8) * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (cos.id === "shadow_trail" && Array.isArray(p.trailPoints)) {
+        for (const pt of p.trailPoints) {
+          const alpha = Math.max(0, pt.life / 0.45) * 0.45;
+          ctx.fillStyle = `rgba(30, 15, 50, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, CONFIG.playerRadius * (0.5 + alpha), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (cos.id === "void_spark") {
+        for (let i = 0; i < 3; i++) {
+          const a = time * 4.5 + (i * Math.PI * 2) / 3;
+          const sx = p.x + Math.cos(a) * (CONFIG.playerRadius + 10);
+          const sy = p.y + Math.sin(a) * (CONFIG.playerRadius + 10);
+          ctx.fillStyle = "#ff4fa3";
+          ctx.shadowColor = "#c084fc";
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawCosmeticHat(cos, time) {
+      if (!cos || cos.slot !== "hat") return;
+      ctx.save();
+      if (cos.id === "duck_crest") {
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -10, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(6, -11);
+        ctx.lineTo(12, -9);
+        ctx.lineTo(6, -7);
+        ctx.closePath();
+        ctx.fill();
+      } else if (cos.id === "warning_halo") {
+        const bob = Math.sin(time * 5) * 2;
+        ctx.strokeStyle = "#fbbf24";
+        ctx.shadowColor = "#fbbf24";
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -14 + bob, 13, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (cos.id === "golden_crown") {
+        ctx.fillStyle = "#fde047";
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-10, -7);
+        ctx.lineTo(-11, -17);
+        ctx.lineTo(-4, -12);
+        ctx.lineTo(0, -19);
+        ctx.lineTo(4, -12);
+        ctx.lineTo(11, -17);
+        ctx.lineTo(10, -7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function drawPlayer(p, time) {
+      const cos = getCosmeticItem(p.cosmetic);
+      drawCosmeticAura(p, cos, time);
+
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      // Shadow
       ctx.fillStyle = "rgba(0,0,0,0.4)";
       ctx.beginPath();
       ctx.ellipse(0, 10, CONFIG.playerRadius * 0.9, CONFIG.playerRadius * 0.55, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Flashlight cone
       ctx.save();
       ctx.rotate(p.angle);
       const cone = ctx.createRadialGradient(10, 0, 6, 10, 0, 210);
@@ -1099,7 +1683,6 @@
       ctx.fill();
       ctx.restore();
 
-      // Body
       ctx.fillStyle = p.color;
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 3;
@@ -1108,7 +1691,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Eyes facing direction
       const ex = Math.cos(p.angle) * 7;
       const ey = Math.sin(p.angle) * 7;
       ctx.fillStyle = "#0f172a";
@@ -1117,7 +1699,30 @@
       ctx.arc(ex + Math.sin(p.angle) * 5, ey - Math.cos(p.angle) * 5, 3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Nametag
+      drawCosmeticHat(cos, time);
+
+      // Big yellow OWNER badge when authenticated as DoogieSnoogie
+      const isOwner = Boolean(p.isVerifiedOwner) && typeof p.name === "string" && p.name.trim() === "DoogieSnoogie";
+      if (isOwner) {
+        const ownerBob = Math.sin(time * 5) * 2;
+        ctx.save();
+        ctx.font = "900 16px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(-42, -62 + ownerBob, 84, 22, 7);
+        ctx.fill();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#facc15";
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 10;
+        ctx.fillText("OWNER", 0, -46 + ownerBob);
+        ctx.restore();
+      }
+
       ctx.font = "bold 12px Inter, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(0,0,0,0.65)";
@@ -1125,16 +1730,16 @@
       ctx.fillStyle = "#f8fafc";
       ctx.fillText(p.name, 0, -26);
 
-      // Emote bubble
       if (p.emote) {
         const bob = Math.sin(time * 8) * 3;
+        const emoteOffsetY = isOwner ? -24 : 0;
         ctx.fillStyle = "rgba(255,255,255,0.95)";
         ctx.beginPath();
-        ctx.roundRect(-42, -68 + bob, 84, 24, 12);
+        ctx.roundRect(-42, -68 + bob + emoteOffsetY, 84, 24, 12);
         ctx.fill();
         ctx.fillStyle = "#0f172a";
         ctx.font = "bold 12px Inter, sans-serif";
-        ctx.fillText(p.emote, 0, -52 + bob);
+        ctx.fillText(p.emote, 0, -52 + bob + emoteOffsetY);
       }
 
       ctx.restore();
@@ -1147,7 +1752,6 @@
       const tilt = Math.sin(dEnt.waddle) * 0.14;
       ctx.rotate(dEnt.angle + tilt);
 
-      // Scary aura when chasing (or subtle crimson aura on Red Duck)
       if (dEnt.chasing || dEnt.isRed) {
         const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 95);
         aura.addColorStop(0, dEnt.chasing ? "rgba(239, 68, 68, 0.5)" : "rgba(185, 28, 28, 0.25)");
@@ -1158,7 +1762,6 @@
         ctx.fill();
       }
 
-      // Duck Body (Yellow or Scary Crimson Red)
       ctx.fillStyle = dEnt.isRed ? "#dc2626" : "#eab308";
       ctx.strokeStyle = dEnt.isRed ? "#450a0a" : "#451a03";
       ctx.lineWidth = 4;
@@ -1167,21 +1770,18 @@
       ctx.fill();
       ctx.stroke();
 
-      // Big Beak
       ctx.fillStyle = dEnt.isRed ? "#7f1d1d" : "#f97316";
       ctx.beginPath();
       ctx.ellipse(cfg.radius * 0.85, 0, 16, 13, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Head
       ctx.fillStyle = dEnt.isRed ? "#ef4444" : "#facc15";
       ctx.beginPath();
       ctx.arc(10, 0, 22, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Glowing Scary Eyes
       ctx.fillStyle = dEnt.isRed ? "#fef08a" : (dEnt.chasing ? "#ef4444" : "#fef08a");
       ctx.shadowColor = dEnt.isRed ? "#fef08a" : (dEnt.chasing ? "#ef4444" : "#facc15");
       ctx.shadowBlur = 14;
@@ -1195,7 +1795,6 @@
     }
 
     function render(time) {
-      // Smooth camera follow
       camX += (myPlayer.x - camX) * 0.14;
       camY += (myPlayer.y - camY) * 0.14;
 
@@ -1205,7 +1804,6 @@
       ctx.save();
       ctx.translate(Math.round(canvas.width / 2 - camX), Math.round(canvas.height / 2 - camY));
 
-      // Draw visible tiles
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
           const t = CONFIG.map[y][x];
@@ -1220,7 +1818,6 @@
             ctx.lineWidth = 2;
             ctx.strokeRect(px + 1, py + 1, T - 2, T - 2);
 
-            // Highlight glowing emerald/teal border where Safe Lobby meets Facility
             const neighbors = [
               { dx: 0, dy: -1, x1: px,     y1: py,     x2: px + T, y2: py },
               { dx: 0, dy: 1,  x1: px,     y1: py + T, x2: px + T, y2: py + T },
@@ -1245,26 +1842,21 @@
           } else {
             ctx.fillStyle = alt ? CONFIG.colors.floor : CONFIG.colors.floorAlt;
             ctx.fillRect(px, py, T, T);
-            // Subtle concrete grid seam
             ctx.strokeStyle = "rgba(30, 41, 59, 0.16)";
             ctx.lineWidth = 1;
             ctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1);
           }
 
           if (t === "#") {
-            // Subtle dark drop shadow on the concrete floor to give walls 3D height
             ctx.fillStyle = "rgba(19, 36, 47, 0.35)";
             ctx.fillRect(px + 6, py + 8, T, T);
 
-            // Deep slate blue-teal wall body
             ctx.fillStyle = CONFIG.colors.wallSide;
             ctx.fillRect(px, py, T, T);
 
-            // Crisp brighter industrial cap
             ctx.fillStyle = CONFIG.colors.wallTop;
             ctx.fillRect(px + 5, py + 5, T - 10, T - 16);
 
-            // Beveled dark outer border so walls pop sharply
             ctx.strokeStyle = CONFIG.colors.wallBorder;
             ctx.lineWidth = 2;
             ctx.strokeRect(px + 1, py + 1, T - 2, T - 2);
@@ -1273,12 +1865,10 @@
           if (t === "D") {
             const d = doors.get(`${x},${y}`);
             const slide = (d ? d.openAnim : 0) * (T - 12);
-            // Floor frame tracks
             ctx.fillStyle = "#334155";
             ctx.fillRect(px, py, T, 6);
             ctx.fillRect(px, py + T - 6, T, 6);
 
-            // Heavy sliding industrial blast door with amber/red hazard stripes
             ctx.save();
             ctx.beginPath();
             ctx.rect(px, py, T, T);
@@ -1294,7 +1884,6 @@
             ctx.strokeRect(px + 9, py + 2 - slide, T - 18, T - 4);
             ctx.restore();
 
-            // Glowing "E" prompt badge when player is nearby
             if (Math.hypot(px + T / 2 - myPlayer.x, py + T / 2 - myPlayer.y) < T * 1.65) {
               ctx.save();
               ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
@@ -1315,7 +1904,7 @@
         }
       }
 
-      // Draw room labels
+      // Room labels
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = "900 22px Inter, sans-serif";
@@ -1324,7 +1913,7 @@
         ctx.fillText(lbl.text, lbl.x * T, lbl.y * T);
       }
 
-      // Draw flickering emergency lights
+      // Emergency lights
       for (const l of CONFIG.emergencyLights) {
         const flicker = 0.65 + Math.sin(time * 7 + l.x) * 0.25;
         const grad = ctx.createRadialGradient(l.x * T, l.y * T, 10, l.x * T, l.y * T, 190);
@@ -1337,15 +1926,29 @@
         ctx.fill();
         ctx.globalAlpha = 1;
       }
-      // Draw Ducks & Players
+
+      // Entities
       drawDuck(duck, CONFIG.duck);
       drawDuck(redDuck, CONFIG.redDuck);
       remotePlayers.forEach((p) => drawPlayer(p, time));
       drawPlayer(myPlayer, time);
 
+      // Floating XP popups
+      for (const pop of floatingPopups) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.font = "900 13px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+
       ctx.restore();
 
-      // Atmospheric Vignette (Darker outside Safe Lobby!)
+      // Atmospheric Vignette
       const inSafe = isSafeTile(myPlayer.x, myPlayer.y);
       const vGrad = ctx.createRadialGradient(
         canvas.width / 2, canvas.height / 2, inSafe ? 220 : 120,
@@ -1357,7 +1960,7 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // --- Main Loop ---
+    // --- Main Animation Loop ---
     let lastTime = performance.now();
     function loop(now) {
       const dt = Math.min(0.05, (now - lastTime) / 1000);

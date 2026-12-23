@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>F.L.O.I.D — Hangout Horror</title>
+  <!-- Tailwind CSS for clean responsive UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PeerJS for browser-to-browser online multiplayer (works with VS Code Live Server!) -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0e14;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .glass {
+      background: rgba(15, 20, 30, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .jumpscare-flash {
+      animation: scareFlash 0.55s ease-out forwards;
+    }
+    @keyframes scareFlash {
+      0% { opacity: 0.95; transform: scale(1.15); }
+      40% { opacity: 0.85; transform: scale(1.0); }
+      100% { opacity: 0; transform: scale(0.95); }
+    }
+  </style>
+</head>
+<body class="text-slate-100 relative">
+
+  <!-- Full-Screen Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Subtle Jumpscare / Bonked Overlay -->
+  <div id="scareOverlay" class="hidden fixed inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-amber-950/80">
+    <div class="text-8xl sm:text-9xl mb-4 drop-shadow-2xl">🦆</div>
+    <div class="text-4xl sm:text-6xl font-black tracking-widest text-amber-300 uppercase drop-shadow-lg">BONKED!</div>
+    <div class="text-sm sm:text-base text-amber-100 mt-2 font-mono">F.L.O.I.D. DUCK GOT YOU — RESPAWNING IN LOBBY...</div>
+  </div>
+
+  <!-- START / MULTIPLAYER MENU -->
+  <div id="menuOverlay" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+    <div class="glass rounded-3xl p-6 sm:p-8 w-full max-w-md shadow-2xl border border-amber-500/20">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold tracking-widest uppercase mb-3">
+          <span>🦆</span> Containment Online
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white">F.L.O.I.D</h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">Facility Lobby &amp; Outdoor Containment</p>
+      </div>
+
+      <!-- Player Name & Color -->
+      <div class="space-y-4 mb-6">
+        <div>
+          <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Your Name</label>
+          <input id="playerNameInput" type="text" maxlength="14" placeholder="Enter nickname..."
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white focus:outline-none focus:border-amber-400 transition" />
+        </div>
+        <div>
+          <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Suit Color</label>
+          <div id="colorPicker" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Connection Buttons -->
+      <div class="space-y-3">
+        <button id="hostBtn" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold tracking-wide transition shadow-lg shadow-amber-500/20 cursor-pointer">
+          Host Online Room (Get Code)
+        </button>
+
+        <div class="flex gap-2">
+          <input id="joinCodeInput" type="text" maxlength="4" placeholder="CODE"
+            class="w-28 px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-center font-mono font-bold tracking-widest uppercase text-white focus:outline-none focus:border-teal-400" />
+          <button id="joinBtn" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold transition cursor-pointer">
+            Join Friend
+          </button>
+        </div>
+
+        <button id="soloBtn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-600/60 transition cursor-pointer">
+          Play Solo / Offline Test
+        </button>
+      </div>
+
+      <p id="statusMsg" class="text-xs text-center text-amber-300 mt-4 min-h-[1rem]"></p>
+
+      <div class="mt-4 pt-4 border-t border-slate-800 text-[11px] text-slate-500 flex justify-between">
+        <span>PC: WASD + Shift</span>
+        <span>Mobile: Joystick + Buttons</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hidden fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+    <!-- Top Bar -->
+    <div class="flex items-start justify-between gap-2">
+      <!-- Room & Zone Badge -->
+      <div class="flex flex-col gap-2 pointer-events-auto">
+        <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-lg">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Room</div>
+            <div id="roomCodeBadge" class="font-mono font-black text-amber-300 text-sm tracking-widest">SOLO</div>
+          </div>
+          <div class="h-7 w-px bg-slate-700"></div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Zone</div>
+            <div id="zoneBadge" class="font-bold text-xs text-emerald-300">SAFE LOBBY</div>
+          </div>
+          <div class="h-7 w-px bg-slate-700"></div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Players</div>
+            <div id="playerCountBadge" class="font-bold text-xs text-white">1</div>
+          </div>
+        </div>
+
+        <!-- Stamina Bar -->
+        <div class="glass rounded-full px-3 py-1.5 flex items-center gap-2 w-44">
+          <span class="text-[10px] font-bold uppercase text-amber-300">⚡</span>
+          <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="staminaBar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-75" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio & Respawn Controls -->
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="audioToggleBtn" class="glass hover:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <span id="audioIcon">🔇</span>
+          <span class="hidden sm:inline">Sound</span>
+        </button>
+        <button id="copyCodeBtn" class="hidden glass hover:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-amber-300 cursor-pointer">
+          Copy Code
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Bar: Emotes + Mobile Controls -->
+    <div class="flex items-end justify-between w-full gap-2">
+      <!-- Virtual Joystick (Mobile / Touch friendly) -->
+      <div id="joystickZone" class="pointer-events-auto w-28 h-28 sm:w-32 sm:h-32 rounded-full glass border-2 border-white/15 relative flex items-center justify-center touch-none">
+        <div id="joystickKnob" class="w-12 h-12 rounded-full bg-amber-400/80 border-2 border-white/60 shadow-lg absolute"></div>
+      </div>
+
+      <!-- Quick Emote Bar -->
+      <div id="emoteBar" class="pointer-events-auto glass rounded-2xl p-1.5 flex items-center gap-1 shadow-lg"></div>
+      <!-- Mobile Sprint & Interact Buttons -->
+      <div class="pointer-events-auto flex flex-col gap-2 items-end">
+        <button id="interactBtn" class="w-16 h-16 rounded-full glass border-2 border-slate-500/40 active:scale-95 flex flex-col items-center justify-center text-slate-400 font-bold text-[10px] tracking-wider shadow-lg transition cursor-pointer">
+          <span class="text-lg">🚪</span>
+          E / USE
+        </button>
+        <button id="sprintBtn" class="w-16 h-16 rounded-full glass border-2 border-amber-400/50 active:bg-amber-500/40 active:scale-95 flex flex-col items-center justify-center text-amber-300 font-bold text-[10px] tracking-wider shadow-lg cursor-pointer">
+          <span class="text-lg">🏃</span>
+          RUN
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 glass px-4 py-2 rounded-full text-xs font-semibold text-amber-200 shadow-xl"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     *  🛠️ EASY EDIT SECTION — CHANGE EVERYTHING ABOUT F.L.O.I.D HERE!
+     *  Save this file in VS Code and Live Server will auto-reload.
+     * =========================================================================
+     */
+    const CONFIG = {
+      tileSize: 64,
+      playerSpeed: 210,
+      sprintSpeed: 330,
+      playerRadius: 18,
+      staminaDrain: 34,
+      staminaRegen: 22,
+
+      // Bright pink restored prominently alongside other suit colors
+      playerColors: [
+        "#ff4fa3", // Hot Pink
+        "#38bdf8", // Cyan
+        "#fbbf24", // Amber
+        "#34d399", // Emerald
+        "#a855f7", // Purple
+        "#f97316", // Orange
+        "#f43f5e", // Rose
+        "#e2e8f0", // White
+      ],
+
+      // Visual theme colors (Easily recolor the map right here!)
+      colors: {
+        floor: "#7a828c",          // Medium-light concrete gray facility floor
+        floorAlt: "#858d97",       // Subtle alternating concrete tile
+        wallTop: "#3a6073",        // Crisp brighter industrial blue-teal wall cap
+        wallSide: "#1f3b4d",       // Deep slate blue-teal wall body
+        wallBorder: "#13242f",     // Dark bevel/shadow edge around walls
+        safeFloor: "#9ea7a3",      // Slightly warmer, lighter gray safe lobby floor
+        safeFloorAlt: "#aab3af",   // Alternating safe lobby tile
+        lobbyBorder: "#10b981",    // Clear glowing emerald/teal safe zone border
+        doorGlow: "#fbbf24",
+      },
+
+      // Original scary yellow duck (Main Facility)
+      duck: {
+        patrolSpeed: 105,
+        chaseSpeed: 175,
+        visionRange: 340,
+        radius: 28,
+        quackIntervalMin: 1.0,
+        quackIntervalMax: 4.0,
+      },
+
+      // Second faster Red Duck (Sector B behind the blast door)
+      redDuck: {
+        patrolSpeed: 135,
+        chaseSpeed: 215,
+        visionRange: 400,
+        radius: 30,
+        quackIntervalMin: 0.75,
+        quackIntervalMax: 3.2,
+      },
+
+      // Room labels drawn on the floor so you and your friend can call out locations!
+      roomLabels: [
+        { x: 10.5, y: 10.5, text: "SAFE LOBBY",            color: "rgba(6, 95, 70, 0.55)" },
+        { x: 4.0,  y: 4.0,  text: "GENERATOR ROOM",        color: "rgba(15, 23, 42, 0.42)" },
+        { x: 17.0, y: 4.0,  text: "STORAGE BAY A",         color: "rgba(15, 23, 42, 0.42)" },
+        { x: 4.0,  y: 17.0, text: "OLD OFFICES",           color: "rgba(15, 23, 42, 0.42)" },
+        { x: 17.0, y: 17.0, text: "LAB ACCESS",            color: "rgba(15, 23, 42, 0.42)" },
+        { x: 10.5, y: 2.5,  text: "NORTH CORRIDOR",        color: "rgba(15, 23, 42, 0.35)" },
+        { x: 10.5, y: 18.5, text: "SOUTH CORRIDOR",        color: "rgba(15, 23, 42, 0.35)" },
+        { x: 26.5, y: 4.5,  text: "SECTOR B: OBSERVATION", color: "rgba(153, 27, 27, 0.48)" },
+        { x: 26.5, y: 10.5, text: "RED DUCK CONTAINMENT",  color: "rgba(153, 27, 27, 0.58)" },
+        { x: 26.5, y: 16.5, text: "CRYO VAULT",            color: "rgba(153, 27, 27, 0.48)" },
+      ],
+
+      // Quick emote buttons shown at the bottom of the screen
+      emotes: [
+        { id: "wave",  icon: "👋", label: "Hi!" },
+        { id: "quack", icon: "🦆", label: "QUACK" },
+        { id: "run",   icon: "😱", label: "RUN!" },
+        { id: "laugh", icon: "😂", label: "LMAO" },
+        { id: "light", icon: "🔦", label: "Look" },
+      ],
+
+      // Simple Flickering Emergency Lights (in grid coordinates)
+      emergencyLights: [
+        { x: 4.0,  y: 4.0,  color: "#fbbf24" },
+        { x: 17.0, y: 4.0,  color: "#38bdf8" },
+        { x: 4.0,  y: 17.0, color: "#f97316" },
+        { x: 17.0, y: 17.0, color: "#f43f5e" },
+        { x: 10.5, y: 6.5,  color: "#34d399" },
+        { x: 10.5, y: 14.5, color: "#34d399" },
+        { x: 26.5, y: 4.5,  color: "#ef4444" },
+        { x: 26.5, y: 10.5, color: "#dc2626" },
+        { x: 26.5, y: 16.5, color: "#ef4444" },
+      ],
+
+      /**
+       * EXPANDED MAP LAYOUT (33 x 21 Grid)
+       *   '#' = Solid Wall
+       *   '.' = Facility Floor (Ducks can chase here!)
+       *   'S' = Safe Lobby Floor (Ducks CANNOT enter!)
+       *   'P' = Spawn Point (also Safe Lobby)
+       *   'D' = Heavy Blast Door (Press E / INTERACT to open!)
+       */
+      map: [
+        "#################################",
+        "#.........#.........#...........#",
+        "#..##.##.....##.##..#...#...#...#",
+        "#..#...#..#..#...#..#...#...#...#",
+        "#..#...#..#..#...#..#...........#",
+        "#.........#.........#..###.###..#",
+        "###.###...#...###.###...........#",
+        "#.....#.......#.....#...........#",
+        "#..#..#SS...SS#..#..#...##.##...#",
+        "#..#..#SSSSSSS#..#..#...#...#...#",
+        "#.....SSSPSSSSS.....D...........#",
+        "#..#..#SSSSSSS#..#..#...#...#...#",
+        "#..#..#SS...SS#..#..#...##.##...#",
+        "#.....#.......#.....#...........#",
+        "###.###...#...###.###...........#",
+        "#.........#.........#..###.###..#",
+        "#..#...#..#..#...#..#...........#",
+        "#..#...#..#..#...#..#...#...#...#",
+        "#..##.##.....##.##..#...#...#...#",
+        "#.........#.........#...........#",
+        "#################################",
+      ],
+    };
+
+    /**
+     * =========================================================================
+     *  ENGINE & MULTIPLAYER (You usually don't need to touch below!)
+     * =========================================================================
+     */
+    const ROWS = CONFIG.map.length;
+    const COLS = CONFIG.map[0].length;
+    const T = CONFIG.tileSize;
+    const WORLD_W = COLS * T;
+    const WORLD_H = ROWS * T;
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Door registry (keyed by "gx,gy") so doors open/close and sync cleanly
+    const doors = new Map();
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (CONFIG.map[y][x] === "D") {
+          doors.set(`${x},${y}`, { gx: x, gy: y, open: false, openAnim: 0 });
+        }
+      }
+    }
+
+    function isDoorOpen(gx, gy) {
+      const d = doors.get(`${gx},${gy}`);
+      return d ? d.open : false;
+    }
+
+    // Helper: Find tile type at grid coordinate
+    function getTile(gx, gy) {
+      if (gy < 0 || gy >= ROWS || gx < 0 || gx >= COLS) return "#";
+      return CONFIG.map[gy][gx];
+    }
+
+    function isSafeTile(wx, wy) {
+      const gx = Math.floor(wx / T);
+      const gy = Math.floor(wy / T);
+      const t = getTile(gx, gy);
+      return t === "S" || t === "P";
+    }
+
+    function findSpawn() {
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (CONFIG.map[y][x] === "P") {
+            return { x: x * T + T / 2, y: y * T + T / 2 };
+          }
+        }
+      }
+      return { x: WORLD_W / 2, y: WORLD_H / 2 };
+    }
+
+    const SPAWN = findSpawn();
+
+    // --- Synthesized Web Audio (No external MP3 files needed!) ---
+    const AudioSys = {
+      ctx: null,
+      enabled: false,
+      humOsc: null,
+      humGain: null,
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === "suspended") this.ctx.resume();
+        this.enabled = true;
+        this.startHum();
+        document.getElementById("audioIcon").textContent = "🔊";
+      },
+      toggle() {
+        if (!this.enabled) {
+          this.init();
+        } else {
+          this.enabled = false;
+          if (this.humGain) this.humGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+          document.getElementById("audioIcon").textContent = "🔇";
+        }
+      },
+      startHum() {
+        if (this.humOsc || !this.ctx) return;
+        this.humOsc = this.ctx.createOscillator();
+        this.humGain = this.ctx.createGain();
+        this.humOsc.type = "sine";
+        this.humOsc.frequency.value = 54;
+        this.humGain.gain.value = 0.025;
+        this.humOsc.connect(this.humGain).connect(this.ctx.destination);
+        this.humOsc.start();
+      },
+      playQuack(volume = 0.25, pitch = 1.0) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(360 * pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(190 * pitch, now + 0.18);
+
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(950 * pitch, now);
+        filter.Q.value = 3.5;
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(Math.min(0.45, volume), now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(filter).connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      },
+      playBonk() {
+        if (!this.enabled || !this.ctx) return;
+        this.playQuack(0.45, 0.55);
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.3);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      },
+      playStep() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(95 + Math.random() * 25, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      },
+      playDoor(opening = true) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(opening ? 75 : 135, now);
+        osc.frequency.exponentialRampToValueAtTime(opening ? 145 : 65, now + 0.34);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+    };
+
+    // --- Game State ---
+    let started = false;
+    let isHost = true;
+    let roomCode = "SOLO";
+    let peer = null;
+    let connections = new Map(); // For host: peerId -> DataConnection
+    let hostConn = null;         // For client: DataConnection to host
+
+    const myPlayer = {
+      id: "local",
+      name: "Player",
+      color: CONFIG.playerColors[0],
+      x: SPAWN.x,
+      y: SPAWN.y,
+      angle: 0,
+      stamina: 100,
+      emote: null,
+      emoteTimer: 0,
+      bonkCooldown: 0,
+    };
+
+    // Other connected players
+    const remotePlayers = new Map();
+
+    // The F.L.O.I.D. Duck monster (Host simulates, clients receive synced pos)
+    const duck = {
+      x: 4 * T + T / 2,
+      y: 4 * T + T / 2,
+      angle: 0,
+      targetX: 17 * T,
+      targetY: 4 * T,
+      chasing: false,
+      waddle: 0,
+      quackTimer: 2.0,
+      isRed: false,
+      minGx: 1,
+      maxGx: 19,
+    };
+
+    // Second faster Red Duck inside Sector B behind the blast door
+    const redDuck = {
+      x: 26 * T + T / 2,
+      y: 10 * T + T / 2,
+      angle: Math.PI,
+      targetX: 26 * T + T / 2,
+      targetY: 4 * T + T / 2,
+      chasing: false,
+      waddle: 0,
+      quackTimer: 2.8,
+      isRed: true,
+      minGx: 21,
+      maxGx: 31,
+    };
+
+    // Input State
+    const keys = {};
+    let joystickVec = { x: 0, y: 0 };
+    let touchSprinting = false;
+    let stepTimer = 0;
+
+    // --- UI Setup ---
+    const menuOverlay = document.getElementById("menuOverlay");
+    const hud = document.getElementById("hud");
+    const statusMsg = document.getElementById("statusMsg");
+    const roomCodeBadge = document.getElementById("roomCodeBadge");
+    const zoneBadge = document.getElementById("zoneBadge");
+    const playerCountBadge = document.getElementById("playerCountBadge");
+    const staminaBar = document.getElementById("staminaBar");
+    const copyCodeBtn = document.getElementById("copyCodeBtn");
+    const scareOverlay = document.getElementById("scareOverlay");
+    const toast = document.getElementById("toast");
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.add("hidden"), 2200);
+    }
+
+    // Color picker
+    const colorPicker = document.getElementById("colorPicker");
+    CONFIG.playerColors.forEach((c, i) => {
+      const btn = document.createElement("button");
+      btn.className = "w-8 h-8 rounded-full border-2 transition cursor-pointer " + (i === 0 ? "border-white scale-110" : "border-transparent");
+      btn.style.backgroundColor = c;
+      btn.onclick = () => {
+        myPlayer.color = c;
+        [...colorPicker.children].forEach(el => {
+          el.classList.remove("border-white", "scale-110");
+          el.classList.add("border-transparent");
+        });
+        btn.classList.add("border-white", "scale-110");
+      };
+      colorPicker.appendChild(btn);
+    });
+
+    // Emote buttons
+    const emoteBar = document.getElementById("emoteBar");
+    CONFIG.emotes.forEach((em) => {
+      const btn = document.createElement("button");
+      btn.className = "w-10 h-10 sm:w-11 sm:h-11 rounded-xl hover:bg-white/15 active:scale-90 flex items-center justify-center text-xl transition cursor-pointer";
+      btn.title = em.label;
+      btn.textContent = em.icon;
+      btn.onclick = () => sendEmote(em.icon + " " + em.label);
+      emoteBar.appendChild(btn);
+    });
+
+    function sendEmote(text) {
+      myPlayer.emote = text;
+      myPlayer.emoteTimer = 2.6;
+      if (text.includes("QUACK")) AudioSys.playQuack(0.28, 1.35);
+      broadcastPacket({ type: "emote", id: myPlayer.id, emote: text });
+    }
+
+    // Random 4-letter Room Code
+    function generateCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function readProfile() {
+      const raw = document.getElementById("playerNameInput").value.trim();
+      myPlayer.name = raw || "Player" + Math.floor(Math.random() * 99);
+    }
+
+    function enterGame() {
+      started = true;
+      menuOverlay.classList.add("hidden");
+      hud.classList.remove("hidden");
+      roomCodeBadge.textContent = roomCode;
+      if (roomCode !== "SOLO") copyCodeBtn.classList.remove("hidden");
+      AudioSys.init();
+      resize();
+    }
+
+    // --- PeerJS Multiplayer ---
+    function broadcastPacket(data) {
+      if (isHost) {
+        connections.forEach((conn) => {
+          if (conn.open) conn.send(data);
+        });
+      } else if (hostConn && hostConn.open) {
+        hostConn.send(data);
+      }
+    }
+
+    function handleIncomingData(fromId, data) {
+      if (!data || !data.type) return;
+
+      if (data.type === "playerState") {
+        remotePlayers.set(data.id, {
+          ...data,
+          lastSeen: performance.now(),
+        });
+        if (isHost) {
+          // Relay to other clients
+          connections.forEach((conn, id) => {
+            if (id !== fromId && conn.open) conn.send(data);
+          });
+        }
+      } else if (data.type === "emote") {
+        const p = remotePlayers.get(data.id);
+        if (p) {
+          p.emote = data.emote;
+          p.emoteTimer = 2.6;
+        }
+        if (isHost) {
+          connections.forEach((conn, id) => {
+            if (id !== fromId && conn.open) conn.send(data);
+          });
+        }
+      } else if (data.type === "duckState" && !isHost) {
+        duck.x = data.x;
+        duck.y = data.y;
+        duck.angle = data.angle;
+        duck.chasing = data.chasing;
+        if (data.red) {
+          redDuck.x = data.red.x;
+          redDuck.y = data.red.y;
+          redDuck.angle = data.red.angle;
+          redDuck.chasing = data.red.chasing;
+        }
+      } else if (data.type === "doorState") {
+        const d = doors.get(data.key);
+        if (d) {
+          d.open = data.open;
+          AudioSys.playDoor(d.open);
+        }
+        if (isHost) {
+          connections.forEach((conn, id) => {
+            if (id !== fromId && conn.open) conn.send(data);
+          });
+        }
+      } else if (data.type === "bonked" && data.targetId === myPlayer.id) {
+        triggerBonk();
+      }
+    }
+
+    document.getElementById("hostBtn").onclick = () => {
+      readProfile();
+      isHost = true;
+      roomCode = generateCode();
+      statusMsg.textContent = "Creating room " + roomCode + "...";
+
+      try {
+        peer = new Peer("floid-game-" + roomCode);
+        peer.on("open", (id) => {
+          myPlayer.id = id;
+          enterGame();
+          showToast("Room hosted! Share code: " + roomCode);
+        });
+        peer.on("connection", (conn) => {
+          connections.set(conn.peer, conn);
+          conn.on("data", (d) => handleIncomingData(conn.peer, d));
+          conn.on("close", () => {
+            connections.delete(conn.peer);
+            remotePlayers.delete(conn.peer);
+          });
+          showToast("A friend joined the lobby!");
+        });
+        peer.on("error", (err) => {
+          statusMsg.textContent = "PeerJS Error: " + err.type + " (Try Solo or retry)";
+        });
+      } catch (e) {
+        statusMsg.textContent = "Could not connect to PeerJS. Try Solo mode.";
+      }
+    };
+
+    document.getElementById("joinBtn").onclick = () => {
+      readProfile();
+      const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+      if (code.length !== 4) {
+        statusMsg.textContent = "Enter a 4-letter Room Code!";
+        return;
+      }
+      isHost = false;
+      roomCode = code;
+      statusMsg.textContent = "Joining " + code + "...";
+
+      try {
+        peer = new Peer();
+        peer.on("open", (id) => {
+          myPlayer.id = id;
+          hostConn = peer.connect("floid-game-" + code);
+          hostConn.on("open", () => {
+            enterGame();
+            showToast("Connected to room " + code + "!");
+          });
+          hostConn.on("data", (d) => handleIncomingData(hostConn.peer, d));
+          hostConn.on("close", () => {
+            showToast("Disconnected from host.");
+          });
+        });
+        peer.on("error", (err) => {
+          statusMsg.textContent = "PeerJS Error: " + err.type + " (Check code or try Solo)";
+        });
+      } catch (e) {
+        statusMsg.textContent = "Could not connect to PeerJS. Try Solo mode.";
+      }
+    };
+
+    document.getElementById("soloBtn").onclick = () => {
+      readProfile();
+      isHost = true;
+      roomCode = "SOLO";
+      enterGame();
+      showToast("Solo mode — watch out for the ducks!");
+    };
+
+    copyCodeBtn.onclick = () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(roomCode).then(() => showToast("Room code copied: " + roomCode));
+      } else {
+        const tmp = document.createElement("input");
+        tmp.value = roomCode;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+        showToast("Room code copied: " + roomCode);
+      }
+    };
+
+    document.getElementById("audioToggleBtn").onclick = () => AudioSys.toggle();
+
+    // --- Door Interaction ---
+    function getNearbyDoor() {
+      let nearest = null;
+      let minDist = T * 1.65;
+      doors.forEach((d) => {
+        const dx = d.gx * T + T / 2 - myPlayer.x;
+        const dy = d.gy * T + T / 2 - myPlayer.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < minDist) {
+          minDist = dist;
+          nearest = d;
+        }
+      });
+      return nearest;
+    }
+
+    function tryInteract() {
+      if (!started) return;
+      const d = getNearbyDoor();
+      if (d) {
+        d.open = !d.open;
+        AudioSys.playDoor(d.open);
+        showToast(d.open ? "SECTOR B DOOR OPENED — WATCH OUT!" : "DOOR SEALED");
+        broadcastPacket({ type: "doorState", key: `${d.gx},${d.gy}`, open: d.open });
+      }
+    }
+
+    // --- Input Listeners ---
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "KeyE" && started && !e.repeat) {
+        const d = getNearbyDoor();
+        if (d) tryInteract();
+        else sendEmote("👋 Hi!");
+      }
+      if (e.code === "KeyQ" && started && !e.repeat) sendEmote("🦆 QUACK");
+    });
+    window.addEventListener("keyup", (e) => (keys[e.code] = false));
+
+    // Interact & Sprint Touch Buttons
+    const interactBtn = document.getElementById("interactBtn");
+    interactBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      tryInteract();
+    });
+
+    const sprintBtn = document.getElementById("sprintBtn");
+    sprintBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); touchSprinting = true; });
+    window.addEventListener("pointerup", () => { touchSprinting = false; });
+
+    // Virtual Joystick
+    const joyZone = document.getElementById("joystickZone");
+    const joyKnob = document.getElementById("joystickKnob");
+    let joyActive = false;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joystickVec.x = dx / maxR;
+      joystickVec.y = dy / maxR;
+    }
+
+    joyZone.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      joyActive = true;
+      updateJoystick(e.clientX, e.clientY);
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!joyActive) return;
+      updateJoystick(e.clientX, e.clientY);
+    });
+    window.addEventListener("pointerup", () => {
+      joyActive = false;
+      joystickVec.x = 0;
+      joystickVec.y = 0;
+      joyKnob.style.transform = "translate(0px, 0px)";
+    });
+
+    // --- Collision Helper (Circle vs Tile Grid) ---
+    function moveWithCollisions(ent, dx, dy, radius, blockSafe = false) {
+      // X axis
+      const nx = ent.x + dx;
+      if (!hitsWall(nx, ent.y, radius, blockSafe)) ent.x = nx;
+      // Y axis
+      const ny = ent.y + dy;
+      if (!hitsWall(ent.x, ny, radius, blockSafe)) ent.y = ny;
+    }
+
+    function hitsWall(cx, cy, r, blockSafe) {
+      const pts = [
+        [cx - r, cy - r], [cx + r, cy - r],
+        [cx - r, cy + r], [cx + r, cy + r],
+      ];
+      for (const [px, py] of pts) {
+        const gx = Math.floor(px / T);
+        const gy = Math.floor(py / T);
+        const t = getTile(gx, gy);
+        if (t === "#") return true;
+        if (t === "D" && !isDoorOpen(gx, gy)) return true;
+        if (blockSafe && (t === "S" || t === "P")) return true;
+      }
+      return false;
+    }
+
+    function pickDuckPatrolPoint(dEnt) {
+      for (let i = 0; i < 60; i++) {
+        const gx = dEnt.minGx + Math.floor(Math.random() * (dEnt.maxGx - dEnt.minGx + 1));
+        const gy = 1 + Math.floor(Math.random() * (ROWS - 2));
+        const t = getTile(gx, gy);
+        if (t === ".") {
+          dEnt.targetX = gx * T + T / 2;
+          dEnt.targetY = gy * T + T / 2;
+          return;
+        }
+      }
+    }
+
+    function updateSingleDuck(dEnt, cfg, candidates, dt) {
+      let closest = null;
+      let minDist = cfg.visionRange;
+
+      for (const p of candidates) {
+        const d = Math.hypot(p.x - dEnt.x, p.y - dEnt.y);
+        if (d < minDist) {
+          minDist = d;
+          closest = p;
+        }
+      }
+
+      if (closest) {
+        dEnt.chasing = true;
+        dEnt.targetX = closest.x;
+        dEnt.targetY = closest.y;
+      } else {
+        dEnt.chasing = false;
+        if (Math.hypot(dEnt.targetX - dEnt.x, dEnt.targetY - dEnt.y) < 40) {
+          pickDuckPatrolPoint(dEnt);
+        }
+      }
+
+      const dx = dEnt.targetX - dEnt.x;
+      const dy = dEnt.targetY - dEnt.y;
+      const dlen = Math.hypot(dx, dy) || 1;
+      const dSpeed = dEnt.chasing ? cfg.chaseSpeed : cfg.patrolSpeed;
+      moveWithCollisions(dEnt, (dx / dlen) * dSpeed * dt, (dy / dlen) * dSpeed * dt, cfg.radius, true);
+      dEnt.angle = Math.atan2(dy, dx);
+
+      for (const p of candidates) {
+        const dist = Math.hypot(p.x - dEnt.x, p.y - dEnt.y);
+        if (dist < cfg.radius + CONFIG.playerRadius - 4) {
+          if (p.id === myPlayer.id) {
+            triggerBonk();
+          } else {
+            broadcastPacket({ type: "bonked", targetId: p.id });
+          }
+        }
+      }
+
+      dEnt.waddle += dt * (dEnt.chasing ? 12 : 6);
+    }
+
+    function triggerBonk() {
+      if (myPlayer.bonkCooldown > 0) return;
+      myPlayer.bonkCooldown = 2.0;
+      AudioSys.playBonk();
+      myPlayer.x = SPAWN.x;
+      myPlayer.y = SPAWN.y;
+      scareOverlay.classList.remove("hidden");
+      scareOverlay.classList.remove("jumpscare-flash");
+      void scareOverlay.offsetWidth;
+      scareOverlay.classList.add("jumpscare-flash");
+      setTimeout(() => scareOverlay.classList.add("hidden"), 600);
+    }
+
+    // --- Update Loop ---
+    let netTimer = 0;
+    function update(dt) {
+      if (!started) return;
+
+      if (myPlayer.bonkCooldown > 0) myPlayer.bonkCooldown -= dt;
+      if (myPlayer.emoteTimer > 0) {
+        myPlayer.emoteTimer -= dt;
+        if (myPlayer.emoteTimer <= 0) myPlayer.emote = null;
+      }
+
+      // Movement vector
+      let mx = joystickVec.x;
+      let my = joystickVec.y;
+      if (keys["KeyW"] || keys["ArrowUp"]) my -= 1;
+      if (keys["KeyS"] || keys["ArrowDown"]) my += 1;
+      if (keys["KeyA"] || keys["ArrowLeft"]) mx -= 1;
+      if (keys["KeyD"] || keys["ArrowRight"]) mx += 1;
+
+      const len = Math.hypot(mx, my);
+      const moving = len > 0.08;
+      if (len > 1) { mx /= len; my /= len; }
+
+      const wantsSprint = (keys["ShiftLeft"] || keys["ShiftRight"] || touchSprinting) && moving;
+      let sprinting = false;
+      if (wantsSprint && myPlayer.stamina > 2) {
+        sprinting = true;
+        myPlayer.stamina = Math.max(0, myPlayer.stamina - CONFIG.staminaDrain * dt);
+      } else {
+        myPlayer.stamina = Math.min(100, myPlayer.stamina + CONFIG.staminaRegen * dt);
+      }
+      staminaBar.style.width = myPlayer.stamina + "%";
+
+      const speed = sprinting ? CONFIG.sprintSpeed : CONFIG.playerSpeed;
+      if (moving) {
+        moveWithCollisions(myPlayer, mx * speed * dt, my * speed * dt, CONFIG.playerRadius, false);
+        myPlayer.angle = Math.atan2(my, mx);
+        stepTimer -= dt;
+        if (stepTimer <= 0) {
+          AudioSys.playStep();
+          stepTimer = sprinting ? 0.24 : 0.38;
+        }
+      }
+
+      // Zone badge
+      const inSafe = isSafeTile(myPlayer.x, myPlayer.y);
+      zoneBadge.textContent = inSafe ? "SAFE LOBBY" : "FACILITY (DANGER)";
+      zoneBadge.className = "font-bold text-xs " + (inSafe ? "text-emerald-300" : "text-rose-400 animate-pulse");
+
+      // Remote emote timers
+      remotePlayers.forEach((p, id) => {
+        if (p.emoteTimer > 0) {
+          p.emoteTimer -= dt;
+          if (p.emoteTimer <= 0) p.emote = null;
+        }
+        if (performance.now() - p.lastSeen > 8000) remotePlayers.delete(id);
+      });
+      playerCountBadge.textContent = String(1 + remotePlayers.size);
+
+      // Duck AI (Host simulates both ducks)
+      if (isHost) {
+        const candidates = [myPlayer, ...remotePlayers.values()].filter(p => !isSafeTile(p.x, p.y));
+        updateSingleDuck(duck, CONFIG.duck, candidates, dt);
+        updateSingleDuck(redDuck, CONFIG.redDuck, candidates, dt);
+      } else {
+        duck.waddle += dt * (duck.chasing ? 12 : 6);
+        redDuck.waddle += dt * (redDuck.chasing ? 13 : 7);
+      }
+
+      // Smooth door slide animation & mobile interact highlight
+      doors.forEach((d) => {
+        const target = d.open ? 1 : 0;
+        d.openAnim += (target - d.openAnim) * Math.min(1, dt * 10);
+      });
+      const nearDoor = getNearbyDoor();
+      if (nearDoor) {
+        interactBtn.classList.add("border-amber-400", "text-amber-300", "bg-amber-500/25");
+        interactBtn.classList.remove("border-slate-500/40", "text-slate-400");
+      } else {
+        interactBtn.classList.remove("border-amber-400", "text-amber-300", "bg-amber-500/25");
+        interactBtn.classList.add("border-slate-500/40", "text-slate-400");
+      }
+
+      // Proximity Duck Quack Warnings (both ducks)
+      [
+        { ent: duck, cfg: CONFIG.duck, basePitch: 0.95 },
+        { ent: redDuck, cfg: CONFIG.redDuck, basePitch: 0.62 }
+      ].forEach(({ ent, cfg, basePitch }) => {
+        const distToDuck = Math.hypot(myPlayer.x - ent.x, myPlayer.y - ent.y);
+        ent.quackTimer -= dt;
+        if (ent.quackTimer <= 0 && distToDuck < 680) {
+          const closeness = Math.max(0, 1 - distToDuck / 680);
+          AudioSys.playQuack(0.08 + closeness * 0.3, ent.chasing ? basePitch * 0.78 : basePitch);
+          ent.quackTimer = cfg.quackIntervalMax - closeness * (cfg.quackIntervalMax - cfg.quackIntervalMin);
+        }
+      });
+
+      // Network Sync (~15 updates/sec)
+      netTimer += dt;
+      if (netTimer >= 0.065) {
+        netTimer = 0;
+        broadcastPacket({
+          type: "playerState",
+          id: myPlayer.id,
+          name: myPlayer.name,
+          color: myPlayer.color,
+          x: myPlayer.x,
+          y: myPlayer.y,
+          angle: myPlayer.angle,
+          emote: myPlayer.emote,
+        });
+        if (isHost) {
+          broadcastPacket({
+            type: "duckState",
+            x: duck.x,
+            y: duck.y,
+            angle: duck.angle,
+            chasing: duck.chasing,
+            red: {
+              x: redDuck.x,
+              y: redDuck.y,
+              angle: redDuck.angle,
+              chasing: redDuck.chasing,
+            },
+          });
+        }
+      }
+    }
+
+    // --- Render Loop ---
+    let camX = SPAWN.x;
+    let camY = SPAWN.y;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+
+    function drawPlayer(p, time) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      // Shadow
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.ellipse(0, 10, CONFIG.playerRadius * 0.9, CONFIG.playerRadius * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flashlight cone
+      ctx.save();
+      ctx.rotate(p.angle);
+      const cone = ctx.createRadialGradient(10, 0, 6, 10, 0, 210);
+      cone.addColorStop(0, "rgba(255, 244, 214, 0.28)");
+      cone.addColorStop(1, "rgba(255, 244, 214, 0)");
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.arc(8, 0, 210, -0.45, 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Body
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, CONFIG.playerRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Eyes facing direction
+      const ex = Math.cos(p.angle) * 7;
+      const ey = Math.sin(p.angle) * 7;
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(ex - Math.sin(p.angle) * 5, ey + Math.cos(p.angle) * 5, 3, 0, Math.PI * 2);
+      ctx.arc(ex + Math.sin(p.angle) * 5, ey - Math.cos(p.angle) * 5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nametag
+      ctx.font = "bold 12px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillRect(-40, -38, 80, 16);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(p.name, 0, -26);
+
+      // Emote bubble
+      if (p.emote) {
+        const bob = Math.sin(time * 8) * 3;
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        ctx.beginPath();
+        ctx.roundRect(-42, -68 + bob, 84, 24, 12);
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 12px Inter, sans-serif";
+        ctx.fillText(p.emote, 0, -52 + bob);
+      }
+
+      ctx.restore();
+    }
+
+    function drawDuck(dEnt = duck, cfg = CONFIG.duck) {
+      ctx.save();
+      ctx.translate(dEnt.x, dEnt.y);
+
+      const tilt = Math.sin(dEnt.waddle) * 0.14;
+      ctx.rotate(dEnt.angle + tilt);
+
+      // Scary aura when chasing (or subtle crimson aura on Red Duck)
+      if (dEnt.chasing || dEnt.isRed) {
+        const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 95);
+        aura.addColorStop(0, dEnt.chasing ? "rgba(239, 68, 68, 0.5)" : "rgba(185, 28, 28, 0.25)");
+        aura.addColorStop(1, "rgba(239, 68, 68, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 95, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Duck Body (Yellow or Scary Crimson Red)
+      ctx.fillStyle = dEnt.isRed ? "#dc2626" : "#eab308";
+      ctx.strokeStyle = dEnt.isRed ? "#450a0a" : "#451a03";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(-4, 0, cfg.radius * 1.12, cfg.radius * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Big Beak
+      ctx.fillStyle = dEnt.isRed ? "#7f1d1d" : "#f97316";
+      ctx.beginPath();
+      ctx.ellipse(cfg.radius * 0.85, 0, 16, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Head
+      ctx.fillStyle = dEnt.isRed ? "#ef4444" : "#facc15";
+      ctx.beginPath();
+      ctx.arc(10, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing Scary Eyes
+      ctx.fillStyle = dEnt.isRed ? "#fef08a" : (dEnt.chasing ? "#ef4444" : "#fef08a");
+      ctx.shadowColor = dEnt.isRed ? "#fef08a" : (dEnt.chasing ? "#ef4444" : "#facc15");
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(18, -9, 5, 0, Math.PI * 2);
+      ctx.arc(18, 9, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
+
+    function render(time) {
+      // Smooth camera follow
+      camX += (myPlayer.x - camX) * 0.14;
+      camY += (myPlayer.y - camY) * 0.14;
+
+      ctx.fillStyle = "#080b10";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.translate(Math.round(canvas.width / 2 - camX), Math.round(canvas.height / 2 - camY));
+
+      // Draw visible tiles
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const t = CONFIG.map[y][x];
+          const px = x * T;
+          const py = y * T;
+          const alt = (x + y) % 2 === 0;
+
+          if (t === "S" || t === "P") {
+            ctx.fillStyle = alt ? CONFIG.colors.safeFloor : CONFIG.colors.safeFloorAlt;
+            ctx.fillRect(px, py, T, T);
+            ctx.strokeStyle = "rgba(16, 185, 129, 0.32)";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 1, py + 1, T - 2, T - 2);
+
+            // Highlight glowing emerald/teal border where Safe Lobby meets Facility
+            const neighbors = [
+              { dx: 0, dy: -1, x1: px,     y1: py,     x2: px + T, y2: py },
+              { dx: 0, dy: 1,  x1: px,     y1: py + T, x2: px + T, y2: py + T },
+              { dx: -1, dy: 0, x1: px,     y1: py,     x2: px,     y2: py + T },
+              { dx: 1, dy: 0,  x1: px + T, y1: py,     x2: px + T, y2: py + T },
+            ];
+            for (const n of neighbors) {
+              const nt = getTile(x + n.dx, y + n.dy);
+              if (nt === ".") {
+                ctx.save();
+                ctx.strokeStyle = CONFIG.colors.lobbyBorder;
+                ctx.lineWidth = 4;
+                ctx.shadowColor = CONFIG.colors.lobbyBorder;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.moveTo(n.x1, n.y1);
+                ctx.lineTo(n.x2, n.y2);
+                ctx.stroke();
+                ctx.restore();
+              }
+            }
+          } else {
+            ctx.fillStyle = alt ? CONFIG.colors.floor : CONFIG.colors.floorAlt;
+            ctx.fillRect(px, py, T, T);
+            // Subtle concrete grid seam
+            ctx.strokeStyle = "rgba(30, 41, 59, 0.16)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1);
+          }
+
+          if (t === "#") {
+            // Subtle dark drop shadow on the concrete floor to give walls 3D height
+            ctx.fillStyle = "rgba(19, 36, 47, 0.35)";
+            ctx.fillRect(px + 6, py + 8, T, T);
+
+            // Deep slate blue-teal wall body
+            ctx.fillStyle = CONFIG.colors.wallSide;
+            ctx.fillRect(px, py, T, T);
+
+            // Crisp brighter industrial cap
+            ctx.fillStyle = CONFIG.colors.wallTop;
+            ctx.fillRect(px + 5, py + 5, T - 10, T - 16);
+
+            // Beveled dark outer border so walls pop sharply
+            ctx.strokeStyle = CONFIG.colors.wallBorder;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 1, py + 1, T - 2, T - 2);
+          }
+
+          if (t === "D") {
+            const d = doors.get(`${x},${y}`);
+            const slide = (d ? d.openAnim : 0) * (T - 12);
+            // Floor frame tracks
+            ctx.fillStyle = "#334155";
+            ctx.fillRect(px, py, T, 6);
+            ctx.fillRect(px, py + T - 6, T, 6);
+
+            // Heavy sliding industrial blast door with amber/red hazard stripes
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(px, py, T, T);
+            ctx.clip();
+            ctx.fillStyle = "#451a03";
+            ctx.fillRect(px + 8, py - slide, T - 16, T);
+            ctx.fillStyle = d && d.open ? "#22c55e" : "#f59e0b";
+            for (let s = -T; s < T * 2; s += 16) {
+              ctx.fillRect(px + 12, py + s - slide, T - 24, 7);
+            }
+            ctx.strokeStyle = "#dc2626";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(px + 9, py + 2 - slide, T - 18, T - 4);
+            ctx.restore();
+
+            // Glowing "E" prompt badge when player is nearby
+            if (Math.hypot(px + T / 2 - myPlayer.x, py + T / 2 - myPlayer.y) < T * 1.65) {
+              ctx.save();
+              ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+              ctx.strokeStyle = "#fbbf24";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.roundRect(px + T / 2 - 36, py - 28, 72, 22, 8);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = "#fbbf24";
+              ctx.font = "bold 11px Inter, sans-serif";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(d && d.open ? "[E] CLOSE" : "[E] OPEN", px + T / 2, py - 17);
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // Draw room labels
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 22px Inter, sans-serif";
+      for (const lbl of CONFIG.roomLabels) {
+        ctx.fillStyle = lbl.color;
+        ctx.fillText(lbl.text, lbl.x * T, lbl.y * T);
+      }
+
+      // Draw flickering emergency lights
+      for (const l of CONFIG.emergencyLights) {
+        const flicker = 0.65 + Math.sin(time * 7 + l.x) * 0.25;
+        const grad = ctx.createRadialGradient(l.x * T, l.y * T, 10, l.x * T, l.y * T, 190);
+        grad.addColorStop(0, l.color + "44");
+        grad.addColorStop(1, "transparent");
+        ctx.globalAlpha = flicker;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(l.x * T, l.y * T, 190, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // Draw Ducks & Players
+      drawDuck(duck, CONFIG.duck);
+      drawDuck(redDuck, CONFIG.redDuck);
+      remotePlayers.forEach((p) => drawPlayer(p, time));
+      drawPlayer(myPlayer, time);
+
+      ctx.restore();
+
+      // Atmospheric Vignette (Darker outside Safe Lobby!)
+      const inSafe = isSafeTile(myPlayer.x, myPlayer.y);
+      const vGrad = ctx.createRadialGradient(
+        canvas.width / 2, canvas.height / 2, inSafe ? 220 : 120,
+        canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.68
+      );
+      vGrad.addColorStop(0, "rgba(0,0,0,0)");
+      vGrad.addColorStop(1, inSafe ? "rgba(10, 14, 18, 0.35)" : "rgba(4, 6, 12, 0.82)");
+      ctx.fillStyle = vGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // --- Main Loop ---
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render(now / 1000);
+      requestAnimationFrame(loop);
+    }
+    window.addEventListener("load", () => {
+      resize();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>

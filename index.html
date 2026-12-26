@@ -288,12 +288,34 @@
         pathRecalcInterval: 0.18,
       },
 
+      // Big Sector C Purple Duck (faster than sprinting player)
+      purpleDuck: {
+        patrolSpeed: 175,
+        chaseSpeed: 355,
+        visionRange: 490,
+        radius: 30,
+        quackIntervalMin: 0.55,
+        quackIntervalMax: 2.5,
+        pathRecalcInterval: 0.16,
+      },
+
+      sectorCSurvivalGoal: 10,
+
       // Secret key required to claim "DoogieSnoogie" and yellow OWNER tag
       ownerSecretKey: "DoogieMcScoobie",
 
       // Secret key required to claim "fih" and red FLOIDER tag
       floiderUsername: "fih",
       floiderSecretKey: "fih202",
+
+      // Color choices for the Neon Ring cosmetic (Purple unlocks by surviving Sector C for 30s)
+      neonRingColors: [
+        { id: "green",  label: "Green",  hex: "#22c55e", requiresSectorC: false },
+        { id: "orange", label: "Orange", hex: "#f97316", requiresSectorC: false },
+        { id: "blue",   label: "Blue",   hex: "#3b82f6", requiresSectorC: false },
+        { id: "red",    label: "Red",    hex: "#ef4444", requiresSectorC: false },
+        { id: "purple", label: "Purple", hex: "#a855f7", requiresSectorC: true },
+      ],
 
       // Cosmetics Shop items
       cosmetics: [
@@ -339,7 +361,7 @@
           slot: "aura",
           cost: 100,
           icon: "⭕",
-          desc: "Pulsing cyan-magenta energy ring around your character.",
+          desc: "Customizable glowing energy ring around your character.",
           color: "#22d3ee",
         },
         {
@@ -374,6 +396,9 @@
         { x: 26.5, y: 4.5,  text: "SECTOR B: OBSERVATION", color: "rgba(153, 27, 27, 0.48)" },
         { x: 26.5, y: 10.5, text: "RED DUCK CONTAINMENT",  color: "rgba(153, 27, 27, 0.58)" },
         { x: 26.5, y: 16.5, text: "CRYO VAULT",            color: "rgba(153, 27, 27, 0.48)" },
+        { x: 38.5, y: 5.5,  text: "SECTOR C: VOID ARENA",  color: "rgba(107, 33, 168, 0.52)" },
+        { x: 38.5, y: 11.5, text: "PURPLE DUCK DOMAIN",    color: "rgba(126, 34, 206, 0.62)" },
+        { x: 38.5, y: 17.5, text: "SECTOR C: DEEP CORE",   color: "rgba(107, 33, 168, 0.52)" },
       ],
 
       // Quick emote buttons
@@ -396,10 +421,15 @@
         { x: 26.5, y: 4.5,  color: "#ef4444" },
         { x: 26.5, y: 10.5, color: "#dc2626" },
         { x: 26.5, y: 16.5, color: "#ef4444" },
+        { x: 35.0, y: 6.0,  color: "#a855f7" },
+        { x: 42.0, y: 6.0,  color: "#c084fc" },
+        { x: 38.5, y: 11.5, color: "#9333ea" },
+        { x: 35.0, y: 17.0, color: "#a855f7" },
+        { x: 42.0, y: 17.0, color: "#c084fc" },
       ],
 
       /**
-       * 33x21 GRID MAP
+       * 45x23 GRID MAP (Includes big Sector C on columns 33..43, rows 1..21)
        *   '#' = Solid Wall
        *   '.' = Facility Floor (Ducks chase here; +10 XP/sec outside safe zone)
        *   'S' = Safe Lobby Floor (Ducks avoid; no survival XP)
@@ -407,27 +437,27 @@
        *   'D' = Blast Door (Toggle with 'E' or Interact button)
        */
       map: [
-        "#################################",
-        "#.........#.........#...........#",
-        "#..##.##.....##.##..#...#...#...#",
-        "#..#...#..#..#...#..#...#...#...#",
-        "#..#...#..#..#...#..#...........#",
-        "#.........#.........#..###.###..#",
-        "###.###...#...###.###...........#",
-        "#.....#.......#.....#...........#",
-        "#..#..#SS...SS#..#..#...##.##...#",
-        "#..#..#SSSSSSS#..#..#...#...#...#",
-        "#.....SSSPSSSSS.....D...........#",
-        "#..#..#SSSSSSS#..#..#...#...#...#",
-        "#..#..#SS...SS#..#..#...##.##...#",
-        "#.....#.......#.....#...........#",
-        "###.###...#...###.###...........#",
-        "#.........#.........#..###.###..#",
-        "#..#...#..#..#...#..#...........#",
-        "#..#...#..#..#...#..#...#...#...#",
-        "#..##.##.....##.##..#...#...#...#",
-        "#.........#.........#...........#",
-        "#################################",
+        "#############################################",
+        "#.........#.........#...........#...........#",
+        "#..##.##.....##.##..#...#...#...#...##.##...#",
+        "#..#...#..#..#...#..#...#...#...#...........#",
+        "#..#...#..#..#...#..#...........#.....###...#",
+        "#.........#.........#..###.###..#...........#",
+        "###.###...#...###.###...........#...##...##.#",
+        "#.....#.......#.....#...........#...........#",
+        "#..#..#SS...SS#..#..#...##.##...#...###....#",
+        "#..#..#SSSSSSS#..#..#...#...#...#...........#",
+        "#.....SSSPSSSSS.....D...........D...........#",
+        "#..#..#SSSSSSS#..#..#...#...#...#...........#",
+        "#..#..#SS...SS#..#..#...##.##...#...###....#",
+        "#.....#.......#.....#...........#...........#",
+        "###.###...#...###.###...........#...##...##.#",
+        "#.........#.........#..###.###..#...........#",
+        "#..#...#..#..#...#..#...........#.....###...#",
+        "#..#...#..#..#...#..#...#...#...#...........#",
+        "#..##.##.....##.##..#...#...#...#...##.##...#",
+        "#.........#.........#...........#...........#",
+        "#############################################",
       ],
     };
 
@@ -450,7 +480,10 @@
       const fallback = {
         xp: 0,
         unlockedCosmetics: ["none"],
-        equippedCosmetic: "none",
+        equippedHat: "none",
+        equippedAura: "none",
+        neonRingColor: "#22c55e",
+        purpleRingUnlocked: false,
       };
       try {
         const raw = localStorage.getItem(CONFIG.saveStorageKey);
@@ -460,13 +493,42 @@
         const unlocked = Array.isArray(parsed.unlockedCosmetics)
           ? [...new Set(["none", ...parsed.unlockedCosmetics.filter((id) => validIds.has(id))])]
           : ["none"];
-        const equipped = validIds.has(parsed.equippedCosmetic) && unlocked.includes(parsed.equippedCosmetic)
-          ? parsed.equippedCosmetic
-          : "none";
+
+        // Support migrating older single-slot equippedCosmetic saves
+        let equippedHat = "none";
+        let equippedAura = "none";
+        if (parsed.equippedHat && unlocked.includes(parsed.equippedHat)) {
+          equippedHat = parsed.equippedHat;
+        }
+        if (parsed.equippedAura && unlocked.includes(parsed.equippedAura)) {
+          equippedAura = parsed.equippedAura;
+        }
+        if (parsed.equippedCosmetic && unlocked.includes(parsed.equippedCosmetic)) {
+          const legacyItem = CONFIG.cosmetics.find((c) => c.id === parsed.equippedCosmetic);
+          if (legacyItem && legacyItem.slot === "hat" && equippedHat === "none") {
+            equippedHat = legacyItem.id;
+          } else if (legacyItem && legacyItem.slot === "aura" && equippedAura === "none") {
+            equippedAura = legacyItem.id;
+          }
+        }
+
+        const purpleRingUnlocked = Boolean(parsed.purpleRingUnlocked);
+        const validRingHexes = new Set(
+          CONFIG.neonRingColors
+            .filter((c) => !c.requiresSectorC || purpleRingUnlocked)
+            .map((c) => c.hex)
+        );
+        const neonRingColor = validRingHexes.has(parsed.neonRingColor)
+          ? parsed.neonRingColor
+          : fallback.neonRingColor;
+
         return {
           xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
           unlockedCosmetics: unlocked,
-          equippedCosmetic: equipped,
+          equippedHat,
+          equippedAura,
+          neonRingColor,
+          purpleRingUnlocked,
         };
       } catch (e) {
         return fallback;
@@ -509,6 +571,12 @@
       const gy = Math.floor(wy / T);
       const t = getTile(gx, gy);
       return t === "S" || t === "P";
+    }
+
+    function isSectorCTile(wx, wy) {
+      const gx = Math.floor(wx / T);
+      const gy = Math.floor(wy / T);
+      return gx >= 33 && gx <= 43 && gy >= 1 && gy <= 19 && getTile(gx, gy) !== "#";
     }
 
     function findSpawn() {
@@ -656,7 +724,9 @@
       isVerifiedOwner: false,
       isVerifiedFloider: false,
       color: CONFIG.playerColors[0],
-      cosmetic: saveData.equippedCosmetic,
+      hat: saveData.equippedHat,
+      aura: saveData.equippedAura,
+      neonRingColor: saveData.neonRingColor,
       x: SPAWN.x,
       y: SPAWN.y,
       angle: 0,
@@ -665,6 +735,7 @@
       emoteTimer: 0,
       bonkCooldown: 0,
       xpTickTimer: 0,
+      sectorCSurvivalTime: 0,
       trailPoints: [],
     };
 
@@ -682,6 +753,7 @@
       waddle: 0,
       quackTimer: 2.0,
       isRed: false,
+      isPurple: false,
       minGx: 1,
       maxGx: 19,
       path: [],
@@ -699,8 +771,27 @@
       waddle: 0,
       quackTimer: 2.8,
       isRed: true,
+      isPurple: false,
       minGx: 21,
       maxGx: 31,
+      path: [],
+      pathTimer: 0,
+    };
+
+    // Fast Purple Duck (Big Sector C behind second blast door 'D')
+    const purpleDuck = {
+      x: 38 * T + T / 2,
+      y: 11 * T + T / 2,
+      angle: Math.PI,
+      targetX: 35 * T + T / 2,
+      targetY: 5 * T + T / 2,
+      chasing: false,
+      waddle: 0,
+      quackTimer: 2.2,
+      isRed: false,
+      isPurple: true,
+      minGx: 33,
+      maxGx: 43,
       path: [],
       pathTimer: 0,
     };
@@ -753,12 +844,18 @@
       shopItemsList.innerHTML = "";
       CONFIG.cosmetics.forEach((item) => {
         const unlocked = saveData.unlockedCosmetics.includes(item.id);
-        const equipped = saveData.equippedCosmetic === item.id;
+        const equipped =
+          (item.slot === "hat" && saveData.equippedHat === item.id) ||
+          (item.slot === "aura" && saveData.equippedAura === item.id) ||
+          (item.slot === "none" && saveData.equippedHat === "none" && saveData.equippedAura === "none");
         const canAfford = saveData.xp >= item.cost;
 
         const row = document.createElement("div");
-        row.className = "rounded-2xl p-3 bg-slate-900/85 border flex items-center justify-between gap-3 " +
+        row.className = "rounded-2xl p-3 bg-slate-900/85 border flex flex-col gap-2.5 " +
           (equipped ? "border-emerald-400/60" : unlocked ? "border-slate-700" : "border-slate-800");
+
+        const topRow = document.createElement("div");
+        topRow.className = "flex items-center justify-between gap-3";
 
         const left = document.createElement("div");
         left.className = "flex items-center gap-3 min-w-0";
@@ -769,7 +866,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold text-sm text-white">${item.name}</span>
-              <span class="text-[10px] uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">${item.slot === "none" ? "Base" : item.slot}</span>
+              <span class="text-[10px] uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">${item.slot === "none" ? "Clear" : item.slot}</span>
             </div>
             <p class="text-[11px] text-slate-400 truncate">${item.desc}</p>
           </div>
@@ -777,15 +874,50 @@
 
         const actionBtn = document.createElement("button");
         actionBtn.type = "button";
-        if (equipped) {
-          actionBtn.className = "px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold text-xs shrink-0 cursor-default";
+        if (item.slot === "none") {
+          if (equipped) {
+            actionBtn.className = "px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold text-xs shrink-0 cursor-default";
+            actionBtn.textContent = "Equipped";
+          } else {
+            actionBtn.className = "px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs shrink-0 cursor-pointer";
+            actionBtn.textContent = "Unequip All";
+            actionBtn.onclick = () => {
+              saveData.equippedHat = "none";
+              saveData.equippedAura = "none";
+              myPlayer.hat = "none";
+              myPlayer.aura = "none";
+              persistSaveData();
+              renderShop();
+              showToast("Unequipped all cosmetics");
+            };
+          }
+        } else if (equipped) {
+          actionBtn.className = "px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold text-xs shrink-0 hover:bg-rose-500/20 hover:border-rose-400/50 hover:text-rose-200 cursor-pointer transition";
           actionBtn.textContent = "Equipped";
+          actionBtn.title = "Click to unequip";
+          actionBtn.onclick = () => {
+            if (item.slot === "hat") {
+              saveData.equippedHat = "none";
+              myPlayer.hat = "none";
+            } else if (item.slot === "aura") {
+              saveData.equippedAura = "none";
+              myPlayer.aura = "none";
+            }
+            persistSaveData();
+            renderShop();
+            showToast("Unequipped " + item.name);
+          };
         } else if (unlocked) {
           actionBtn.className = "px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shrink-0 cursor-pointer";
           actionBtn.textContent = "Equip";
           actionBtn.onclick = () => {
-            saveData.equippedCosmetic = item.id;
-            myPlayer.cosmetic = item.id;
+            if (item.slot === "hat") {
+              saveData.equippedHat = item.id;
+              myPlayer.hat = item.id;
+            } else if (item.slot === "aura") {
+              saveData.equippedAura = item.id;
+              myPlayer.aura = item.id;
+            }
             persistSaveData();
             renderShop();
             showToast("Equipped " + item.name);
@@ -801,8 +933,13 @@
             if (saveData.xp < item.cost || saveData.unlockedCosmetics.includes(item.id)) return;
             saveData.xp -= item.cost;
             saveData.unlockedCosmetics.push(item.id);
-            saveData.equippedCosmetic = item.id;
-            myPlayer.cosmetic = item.id;
+            if (item.slot === "hat") {
+              saveData.equippedHat = item.id;
+              myPlayer.hat = item.id;
+            } else if (item.slot === "aura") {
+              saveData.equippedAura = item.id;
+              myPlayer.aura = item.id;
+            }
             AudioSys.playBuy();
             persistSaveData();
             renderShop();
@@ -810,8 +947,47 @@
           };
         }
 
-        row.appendChild(left);
-        row.appendChild(actionBtn);
+        topRow.appendChild(left);
+        topRow.appendChild(actionBtn);
+        row.appendChild(topRow);
+
+        // Color picker swatches for Neon Ring once unlocked
+        if (item.id === "neon_ring" && unlocked) {
+          const swatchBar = document.createElement("div");
+          swatchBar.className = "flex items-center gap-2 pt-1.5 border-t border-slate-800/80";
+          const label = document.createElement("span");
+          label.className = "text-[10px] uppercase tracking-wider text-slate-400 font-semibold";
+          label.textContent = "Ring Color:";
+          swatchBar.appendChild(label);
+
+          CONFIG.neonRingColors.forEach((col) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            const lockedByChallenge = Boolean(col.requiresSectorC) && !saveData.purpleRingUnlocked;
+            const active = saveData.neonRingColor === col.hex && !lockedByChallenge;
+            if (lockedByChallenge) {
+              btn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border border-purple-500/30 text-purple-300/60 bg-slate-900/60 cursor-not-allowed";
+              btn.title = `Survive in Sector C for ${CONFIG.sectorCSurvivalGoal}s to unlock Purple`;
+              btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full opacity-45" style="background:${col.hex}"></span>🔒 ${col.label} (${CONFIG.sectorCSurvivalGoal}s)`;
+              btn.disabled = true;
+            } else {
+              btn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border transition cursor-pointer " +
+                (active ? "border-white text-white bg-slate-800" : "border-slate-700 text-slate-300 bg-slate-900 hover:border-slate-500");
+              btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full" style="background:${col.hex}; box-shadow:0 0 6px ${col.hex}"></span>${col.label}`;
+              btn.onclick = () => {
+                saveData.neonRingColor = col.hex;
+                myPlayer.neonRingColor = col.hex;
+                persistSaveData();
+                renderShop();
+                showToast(`Neon Ring color set to ${col.label}`);
+              };
+            }
+            swatchBar.appendChild(btn);
+          });
+
+          row.appendChild(swatchBar);
+        }
+
         shopItemsList.appendChild(row);
       });
     }
@@ -938,7 +1114,9 @@
       started = true;
       myPlayer.x = SPAWN.x;
       myPlayer.y = SPAWN.y;
-      myPlayer.cosmetic = saveData.equippedCosmetic;
+      myPlayer.hat = saveData.equippedHat;
+      myPlayer.aura = saveData.equippedAura;
+      myPlayer.neonRingColor = saveData.neonRingColor;
       camX = SPAWN.x;
       camY = SPAWN.y;
       menuOverlay.classList.add("hidden");
@@ -982,6 +1160,12 @@
           redDuck.y = data.red.y;
           redDuck.angle = data.red.angle;
           redDuck.chasing = data.red.chasing;
+        }
+        if (data.purple) {
+          purpleDuck.x = data.purple.x;
+          purpleDuck.y = data.purple.y;
+          purpleDuck.angle = data.purple.angle;
+          purpleDuck.chasing = data.purple.chasing;
         }
       } else if (data.type === "doorState") {
         const d = doors.get(data.key);
@@ -1246,7 +1430,6 @@
       let goalGx = Math.max(0, Math.min(COLS - 1, Math.floor(goalWx / T)));
       let goalGy = Math.max(0, Math.min(ROWS - 1, Math.floor(goalWy / T)));
 
-      // If goal tile isn't directly walkable (e.g., player just stepped on border), find closest walkable neighbor
       if (!isDuckWalkableTile(goalGx, goalGy)) {
         const neighbors = [
           [1, 0], [-1, 0], [0, 1], [0, -1],
@@ -1324,7 +1507,6 @@
       }
       waypoints.reverse();
 
-      // Aim final waypoint accurately toward target when chasing
       if (waypoints.length > 0 && !isSafeTile(goalWx, goalWy)) {
         const last = waypoints[waypoints.length - 1];
         last.x = goalWx;
@@ -1425,6 +1607,7 @@
       if (myPlayer.bonkCooldown > 0) return;
       myPlayer.bonkCooldown = 2.0;
       myPlayer.xpTickTimer = 0;
+      myPlayer.sectorCSurvivalTime = 0;
       AudioSys.playBonk();
       myPlayer.x = SPAWN.x;
       myPlayer.y = SPAWN.y;
@@ -1486,8 +1669,34 @@
 
       // Zone status & +10 XP/sec when outside safe zone
       const inSafe = isSafeTile(myPlayer.x, myPlayer.y);
-      zoneBadge.textContent = inSafe ? "SAFE LOBBY" : "FACILITY (+10 XP/s)";
-      zoneBadge.className = "font-bold text-xs " + (inSafe ? "text-emerald-300" : "text-rose-400 animate-pulse");
+      const inSectorC = isSectorCTile(myPlayer.x, myPlayer.y);
+
+      if (inSectorC && !inSafe) {
+        myPlayer.sectorCSurvivalTime += dt;
+        const remaining = Math.max(0, Math.ceil(CONFIG.sectorCSurvivalGoal - myPlayer.sectorCSurvivalTime));
+        if (!saveData.purpleRingUnlocked && myPlayer.sectorCSurvivalTime >= CONFIG.sectorCSurvivalGoal) {
+          saveData.purpleRingUnlocked = true;
+          saveData.neonRingColor = "#a855f7";
+          myPlayer.neonRingColor = "#a855f7";
+          if (!saveData.unlockedCosmetics.includes("neon_ring")) {
+            saveData.unlockedCosmetics.push("neon_ring");
+          }
+          AudioSys.playBuy();
+          persistSaveData();
+          spawnPopup(myPlayer.x, myPlayer.y - 46, "PURPLE NEON RING UNLOCKED!", "#c084fc");
+          showToast("30s Sector C survived! Purple Neon Ring unlocked!");
+        } else if (!saveData.purpleRingUnlocked) {
+          zoneBadge.textContent = `SECTOR C (${remaining}s FOR PURPLE)`;
+          zoneBadge.className = "font-bold text-xs text-purple-300 animate-pulse";
+        } else {
+          zoneBadge.textContent = "SECTOR C (+10 XP/s)";
+          zoneBadge.className = "font-bold text-xs text-purple-300";
+        }
+      } else {
+        myPlayer.sectorCSurvivalTime = 0;
+        zoneBadge.textContent = inSafe ? "SAFE LOBBY" : "FACILITY (+10 XP/s)";
+        zoneBadge.className = "font-bold text-xs " + (inSafe ? "text-emerald-300" : "text-rose-400 animate-pulse");
+      }
 
       if (!inSafe) {
         myPlayer.xpTickTimer += dt;
@@ -1522,9 +1731,11 @@
         const candidates = [myPlayer, ...remotePlayers.values()].filter(p => !isSafeTile(p.x, p.y));
         updateSingleDuck(duck, CONFIG.duck, candidates, dt);
         updateSingleDuck(redDuck, CONFIG.redDuck, candidates, dt);
+        updateSingleDuck(purpleDuck, CONFIG.purpleDuck, candidates, dt);
       } else {
         duck.waddle += dt * (duck.chasing ? 12 : 6);
         redDuck.waddle += dt * (redDuck.chasing ? 13 : 7);
+        purpleDuck.waddle += dt * (purpleDuck.chasing ? 16 : 9);
       }
 
       // Smooth door slide animation
@@ -1544,7 +1755,8 @@
       // Proximity Duck Quack Warnings
       [
         { ent: duck, cfg: CONFIG.duck, basePitch: 0.95 },
-        { ent: redDuck, cfg: CONFIG.redDuck, basePitch: 0.62 }
+        { ent: redDuck, cfg: CONFIG.redDuck, basePitch: 0.62 },
+        { ent: purpleDuck, cfg: CONFIG.purpleDuck, basePitch: 1.25 }
       ].forEach(({ ent, cfg, basePitch }) => {
         const distToDuck = Math.hypot(myPlayer.x - ent.x, myPlayer.y - ent.y);
         ent.quackTimer -= dt;
@@ -1566,7 +1778,9 @@
           isVerifiedOwner: myPlayer.isVerifiedOwner,
           isVerifiedFloider: myPlayer.isVerifiedFloider,
           color: myPlayer.color,
-          cosmetic: myPlayer.cosmetic,
+          hat: myPlayer.hat,
+          aura: myPlayer.aura,
+          neonRingColor: myPlayer.neonRingColor,
           x: myPlayer.x,
           y: myPlayer.y,
           angle: myPlayer.angle,
@@ -1584,6 +1798,12 @@
               y: redDuck.y,
               angle: redDuck.angle,
               chasing: redDuck.chasing,
+            },
+            purple: {
+              x: purpleDuck.x,
+              y: purpleDuck.y,
+              angle: purpleDuck.angle,
+              chasing: purpleDuck.chasing,
             },
           });
         }
@@ -1609,10 +1829,11 @@
       ctx.save();
       if (cos.id === "neon_ring") {
         const pulse = 1 + Math.sin(time * 6) * 0.12;
-        ctx.strokeStyle = "#22d3ee";
-        ctx.shadowColor = "#e879f9";
-        ctx.shadowBlur = 14;
-        ctx.lineWidth = 2.5;
+        const ringColor = p.neonRingColor || "#22c55e";
+        ctx.strokeStyle = ringColor;
+        ctx.shadowColor = ringColor;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.arc(p.x, p.y, (CONFIG.playerRadius + 8) * pulse, 0, Math.PI * 2);
         ctx.stroke();
@@ -1687,8 +1908,9 @@
     }
 
     function drawPlayer(p, time) {
-      const cos = getCosmeticItem(p.cosmetic);
-      drawCosmeticAura(p, cos, time);
+      const auraCos = getCosmeticItem(p.aura);
+      const hatCos = getCosmeticItem(p.hat);
+      drawCosmeticAura(p, auraCos, time);
 
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -1727,7 +1949,7 @@
       ctx.arc(ex + Math.sin(p.angle) * 5, ey - Math.cos(p.angle) * 5, 3, 0, Math.PI * 2);
       ctx.fill();
 
-      drawCosmeticHat(cos, time);
+      drawCosmeticHat(hatCos, time);
 
       // Big yellow OWNER badge when authenticated as DoogieSnoogie
       const isOwner = Boolean(p.isVerifiedOwner) && typeof p.name === "string" && p.name.trim().toLowerCase() === "doogiesnoogie";
@@ -1801,38 +2023,42 @@
       const tilt = Math.sin(dEnt.waddle) * 0.14;
       ctx.rotate(dEnt.angle + tilt);
 
-      if (dEnt.chasing || dEnt.isRed) {
+      if (dEnt.chasing || dEnt.isRed || dEnt.isPurple) {
+        const auraColor = dEnt.isPurple
+          ? (dEnt.chasing ? "rgba(168, 85, 247, 0.55)" : "rgba(126, 34, 206, 0.28)")
+          : (dEnt.chasing ? "rgba(239, 68, 68, 0.5)" : "rgba(185, 28, 28, 0.25)");
         const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 95);
-        aura.addColorStop(0, dEnt.chasing ? "rgba(239, 68, 68, 0.5)" : "rgba(185, 28, 28, 0.25)");
-        aura.addColorStop(1, "rgba(239, 68, 68, 0)");
+        aura.addColorStop(0, auraColor);
+        aura.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = aura;
         ctx.beginPath();
         ctx.arc(0, 0, 95, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      ctx.fillStyle = dEnt.isRed ? "#dc2626" : "#eab308";
-      ctx.strokeStyle = dEnt.isRed ? "#450a0a" : "#451a03";
+      ctx.fillStyle = dEnt.isPurple ? "#9333ea" : (dEnt.isRed ? "#dc2626" : "#eab308");
+      ctx.strokeStyle = dEnt.isPurple ? "#3b0764" : (dEnt.isRed ? "#450a0a" : "#451a03");
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(-4, 0, cfg.radius * 1.12, cfg.radius * 0.9, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = dEnt.isRed ? "#7f1d1d" : "#f97316";
+      ctx.fillStyle = dEnt.isPurple ? "#581c87" : (dEnt.isRed ? "#7f1d1d" : "#f97316");
       ctx.beginPath();
       ctx.ellipse(cfg.radius * 0.85, 0, 16, 13, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = dEnt.isRed ? "#ef4444" : "#facc15";
+      ctx.fillStyle = dEnt.isPurple ? "#a855f7" : (dEnt.isRed ? "#ef4444" : "#facc15");
       ctx.beginPath();
       ctx.arc(10, 0, 22, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = dEnt.isRed ? "#fef08a" : (dEnt.chasing ? "#ef4444" : "#fef08a");
-      ctx.shadowColor = dEnt.isRed ? "#fef08a" : (dEnt.chasing ? "#ef4444" : "#facc15");
+      const eyeColor = dEnt.isPurple ? "#e9d5ff" : (dEnt.isRed ? "#fef08a" : (dEnt.chasing ? "#ef4444" : "#fef08a"));
+      ctx.fillStyle = eyeColor;
+      ctx.shadowColor = eyeColor;
       ctx.shadowBlur = 14;
       ctx.beginPath();
       ctx.arc(18, -9, 5, 0, Math.PI * 2);
@@ -1979,6 +2205,7 @@
       // Entities
       drawDuck(duck, CONFIG.duck);
       drawDuck(redDuck, CONFIG.redDuck);
+      drawDuck(purpleDuck, CONFIG.purpleDuck);
       remotePlayers.forEach((p) => drawPlayer(p, time));
       drawPlayer(myPlayer, time);
 
